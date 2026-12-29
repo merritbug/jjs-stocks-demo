@@ -1,0 +1,1906 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JJS Stocks</title>
+  <link rel="icon" href="data:,">
+  <style>
+/* Plain test look in two themes. The real design comes later: start with these colors. */
+:root {
+  color-scheme: dark;
+  --background: #000000;
+  --surface: #171717;
+  --line: #3a3a3a;
+  --text: #f2f2f2;
+  --muted: #a6a6a6;
+  --accent: #f2f2f2;
+  --up: #4fd67f;
+  --down: #ff7d74;
+}
+:root[data-site-theme=light] {
+  color-scheme: light;
+  --background: #ffffff;
+  --surface: #f4f4f4;
+  --line: #cfcfcf;
+  --text: #1a1a1a;
+  --muted: #5c5c5c;
+  --accent: #1a1a1a;
+  --up: #08752f;
+  --down: #c01f1f;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 16px/1.45 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main, footer { max-width: 1000px; margin: 0 auto; padding: 0 16px; }
+h1 { margin: 0; font-size: 1.75rem; line-height: 1.2; }
+h2 { margin: 0 0 8px; font-size: 1rem; }
+p, dl, dd { margin: 0; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.up { color: var(--up); }
+.down { color: var(--down); }
+.flat { color: var(--muted); }
+
+/* Top bar */
+.topbar {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  margin-bottom: 24px;
+  padding: 10px max(16px, calc((100% - 968px) / 2));
+  background: var(--background);
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 800; color: var(--accent); text-decoration: none; }
+nav { display: flex; gap: 4px; margin-right: auto; }
+nav a { padding: 6px 12px; border-radius: 3px; color: var(--muted); font-weight: 600; text-decoration: none; }
+nav a:hover { color: var(--text); }
+nav a[aria-current] { background: var(--surface); color: var(--text); }
+.wallet { display: flex; gap: 20px; text-align: right; }
+.wallet dt { font-size: 0.75rem; color: var(--muted); }
+.wallet dd { font-weight: 600; line-height: 1.2; }
+
+.theme-button {
+  width: 40px; height: 40px; padding: 0; flex: none;
+  background: none; border: 2px solid var(--text); border-radius: 3px; font-size: 0.875rem; font-weight: 800;
+}
+.theme-button:hover { background: var(--text); color: var(--background); }
+
+.warning { margin-bottom: 16px; color: var(--down); }
+.paused-banner { margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--text); font-weight: 600; }
+
+/* Market page */
+.welcome {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-bottom: 20px; padding: 14px 16px; background: var(--surface); border-left: 3px solid var(--accent);
+}
+.welcome p { max-width: 70ch; }
+.movers {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+  margin: 20px 0 32px;
+}
+.character-list { border-top: 1px solid var(--line); }
+.row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  min-height: 60px; padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+.row:hover { background: var(--surface); }
+.row-name { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.row-detail { display: block; font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.row-numbers { text-align: right; }
+.row-numbers span { display: block; line-height: 1.3; }
+.row-price { font-weight: 600; transform-origin: right; }
+.row-change { font-size: 0.875rem; }
+.tile {
+  display: grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 3px;
+  border: 3px solid var(--character-color); font-weight: 800; font-size: 0.875rem;
+}
+.note { margin-top: 12px; font-size: 0.875rem; color: var(--muted); }
+
+/* Portfolio page */
+.worth { margin: 16px 0 32px; }
+.worth-total { width: fit-content; font-size: clamp(2.5rem, 11vw, 4rem); font-weight: 800; line-height: 1.1; transform-origin: left; }
+.worth-profit { font-size: 1.25rem; font-weight: 700; }
+.worth .note { margin-top: 4px; }
+
+/* Ranking page */
+.rank-goal { margin-top: 4px; font-size: 1.125rem; }
+.ranking-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.rank-row {
+  display: grid; grid-template-columns: 2.5rem 1fr auto; align-items: center; gap: 12px;
+  min-height: 56px; padding: 8px; border-bottom: 1px solid var(--line);
+}
+.rank-number { font-size: 1.125rem; font-weight: 800; color: var(--muted); }
+.rank-row.podium .rank-number { color: var(--accent); font-size: 1.5rem; }
+.rank-row.you { background: var(--surface); box-shadow: inset 3px 0 var(--accent); }
+.rank-row.below-gap { margin-top: 16px; border-top: 1px solid var(--line); }
+.demo-tag {
+  margin-left: 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px;
+  font-size: 0.75rem; font-weight: 400; color: var(--muted);
+}
+
+/* News: on its own page, on the market and on each character */
+.page-intro { max-width: 60ch; margin: 8px 0 20px; }
+.latest-news { margin-top: 20px; }
+.news-list { border-top: 1px solid var(--line); }
+.news-text { display: block; font-weight: 400; }
+.news-time { font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+.news-kind { font-weight: 700; }
+.news-moving { font-size: 0.8rem; color: var(--accent); }
+.character-news { margin-bottom: 24px; }
+
+/* Admin page */
+.admin-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.fields > label { display: block; margin-bottom: 4px; }
+.fields > input, .fields > select, .fields > textarea {
+  display: block; width: 100%; margin-bottom: 12px; padding: 10px 12px;
+  background: var(--background); border: 1px solid var(--line); border-radius: 3px;
+}
+.fields > textarea { resize: vertical; }
+.fields > input[type=color] { height: 44px; padding: 4px; }
+.fields > .check { margin-bottom: 16px; }
+.fields > [role=status] { min-height: 1.45em; margin-top: 8px; font-weight: 600; }
+.small-button { padding: 8px 14px; background: none; border: 1px solid var(--line); border-radius: 3px; }
+.small-button:hover { border-color: var(--muted); }
+.pause-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pause-row .row-name { flex: 1 1 130px; }
+.admin-list { max-height: 420px; margin-top: 8px; overflow-y: auto; }
+.pause-row .news-text { font-size: 0.875rem; }
+.result { min-height: 1.45em; margin-top: 8px; font-weight: 600; }
+#edit-form { margin-bottom: 8px; }
+.paused-text { color: var(--muted); }
+
+/* Character page */
+.back { display: inline-block; padding: 8px 0; color: var(--muted); text-decoration: none; }
+.back:hover { color: var(--text); }
+.character-head { display: flex; align-items: center; gap: 16px; margin: 8px 0 24px; }
+.character-head > div { min-width: 0; overflow-wrap: anywhere; }
+.tile-large { flex: none; width: 64px; height: 64px; font-size: 1.375rem; }
+.big-price { display: inline-block; margin-right: 6px; font-size: 1.75rem; font-weight: 700; line-height: 1.2; transform-origin: left; }
+.big-change { font-weight: 700; }
+.chart { margin-bottom: 24px; }
+.chart-top { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: center; gap: 8px 16px; }
+.chart-readout { font-size: 0.875rem; color: var(--muted); }
+.chart-styles { display: flex; margin-left: auto; border: 1px solid var(--line); border-radius: 3px; }
+.chart-styles input { position: absolute; opacity: 0; }
+.chart-styles span { display: block; padding: 6px 12px; font-size: 0.875rem; color: var(--muted); cursor: pointer; }
+.chart-styles input:checked + span { background: var(--accent); color: var(--background); }
+.chart-styles input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* pan-y: a finger moving sideways reads the chart, up and down still scrolls */
+.chart svg { display: block; width: 100%; height: 240px; touch-action: pan-y; }
+.chart text { fill: var(--muted); font-size: 12px; }
+.chart-guide { stroke: var(--line); stroke-dasharray: 2 4; }
+.chart-area { fill: currentColor; opacity: 0.14; }
+.chart-line { fill: none; stroke: currentColor; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.chart-pointer { stroke: var(--muted); }
+.chart-dot { fill: currentColor; stroke: var(--background); stroke-width: 2; }
+/* Candles: hollow when the price rose, filled when it fell */
+.candle { stroke: currentColor; stroke-width: 2; fill: currentColor; }
+.candle.up { fill: var(--background); }
+/* Detailed style */
+.chart-average { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.chart-paid { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.chart-news { stroke: currentColor; stroke-dasharray: 2 3; }
+.chart .chart-news-mark { fill: currentColor; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: var(--muted); }
+.chart-legend i { display: inline-block; width: 20px; margin-right: 6px; vertical-align: middle; border-top: 2px solid var(--text); }
+.chart-legend .key-paid { border-top-style: dashed; }
+/* One soft beat each time the market moves */
+.chart-pulse { fill: currentColor; opacity: 0; transform-box: fill-box; transform-origin: center; animation: pulse 0.9s ease-out; }
+@keyframes pulse {
+  from { opacity: 0.6; transform: scale(1); }
+  to { opacity: 0; transform: scale(3.5); }
+}
+@media (prefers-reduced-motion: reduce) { .chart-pulse { animation: none; } }
+
+.character-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.panel { padding: 16px; background: var(--surface); border-radius: 3px; }
+
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.sides input { position: absolute; opacity: 0; }
+.sides span {
+  display: block; padding: 10px; text-align: center; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 3px; color: var(--muted);
+}
+.sides input:checked + span { color: var(--text); border-color: var(--text); }
+.sides input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.amount { display: flex; gap: 8px; margin: 4px 0 12px; }
+.amount input {
+  flex: 1; width: 100%; min-width: 0; padding: 10px 12px;
+  background: var(--background); border: 1px solid var(--line); border-radius: 3px;
+}
+.amount button, footer button {
+  padding: 10px 16px; background: none; border: 1px solid var(--line); border-radius: 3px;
+}
+.amount button:hover, footer button:hover { border-color: var(--muted); }
+
+.rows div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.rows dt { color: var(--muted); }
+.rows .total { font-weight: 700; }
+.rows .total dt { color: var(--text); }
+.problem { min-height: 1.45em; margin: 8px 0; color: var(--down); }
+.order-button {
+  width: 100%; padding: 12px; border: 0; border-radius: 3px;
+  background: var(--accent); color: var(--background); font-weight: 700;
+}
+.order-button:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
+#order-result { min-height: 1.45em; margin-top: 8px; font-weight: 600; transform-origin: left; }
+
+footer {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+  margin-top: 40px; padding-bottom: 32px; font-size: 0.875rem; color: var(--muted);
+}
+
+footer button.asking { border-color: var(--down); color: var(--down); font-weight: 600; }
+
+/* Wider screens */
+@media (min-width: 720px) {
+  .character-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  .admin-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .character-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+
+/* Phones: stack the movers when two columns get too tight */
+@media (max-width: 560px) {
+  .welcome { flex-direction: column; align-items: flex-start; }
+  .topbar { flex-wrap: wrap; gap: 6px 12px; }
+  .wallet { gap: 12px; margin-left: auto; }
+  nav { order: 1; gap: 0; width: 100%; margin-left: -8px; }
+  nav a { padding: 6px 8px; }
+  .movers { grid-template-columns: 1fr; }
+}
+
+</style>
+  <script>
+// Saves the market in this browser. To use a database later, replace this file.
+const MarketStorage = {
+  KEY: "jjs-stocks",
+
+  // Returns the saved market, or null if there is none or it cannot be read.
+  load() {
+    try {
+      const state = JSON.parse(localStorage.getItem(MarketStorage.KEY));
+      return state && state.version === 1 ? state : null;
+    } catch {
+      return null;
+    }
+  },
+
+  // Small choices that are not part of the market, such as the chart style.
+  loadSetting(name) {
+    try {
+      return localStorage.getItem(MarketStorage.KEY + "-" + name);
+    } catch {
+      return null;
+    }
+  },
+
+  saveSetting(name, value) {
+    try {
+      localStorage.setItem(MarketStorage.KEY + "-" + name, value);
+    } catch {
+      // Not saved: the choice still works until the page closes.
+    }
+  },
+
+  // Returns false if the browser refused to save (private mode, disk full...).
+  save(state) {
+    try {
+      localStorage.setItem(MarketStorage.KEY, JSON.stringify(state));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+};
+
+</script>
+  <script>
+// Dark and light theme. Loaded in the <head>, so the right colors are there
+// before the page appears. The colors themselves are in style.css.
+const Theme = {
+  // Button text: the initials of a character for each theme.
+  BUTTONS: { dark: "TS", light: "HO" }, // Ten Shadows and Honored One
+
+  current: MarketStorage.loadSetting("theme") === "light" ? "light" : "dark",
+
+  apply() {
+    document.documentElement.dataset.siteTheme = Theme.current;
+  },
+
+  // Called once the button exists.
+  start(button) {
+    const showButton = () => {
+      const next = Theme.current === "dark" ? "light" : "dark";
+      button.textContent = Theme.BUTTONS[Theme.current];
+      button.title = "Switch to " + next + " theme";
+      button.setAttribute("aria-label", Theme.BUTTONS[Theme.current] + ", switch to " + next + " theme");
+    };
+    button.addEventListener("click", () => {
+      Theme.current = Theme.current === "dark" ? "light" : "dark";
+      MarketStorage.saveSetting("theme", Theme.current);
+      Theme.apply();
+      showButton();
+    });
+    showButton();
+  },
+};
+
+Theme.apply();
+
+</script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">JJS Stocks</a>
+    <nav>
+      <a href="#/" data-page="market">Market</a>
+      <a href="#/portfolio" data-page="portfolio">Portfolio</a>
+      <a href="#/ranking" data-page="ranking">Ranking</a>
+      <a href="#/news" data-page="news">News</a>
+    </nav>
+    <dl class="wallet">
+      <div><dt>Cash</dt><dd id="wallet-cash"></dd></div>
+      <div><dt>Total</dt><dd id="wallet-total"></dd></div>
+    </dl>
+    <button id="theme-button" class="theme-button" type="button"></button>
+  </header>
+
+  <main>
+    <p id="save-warning" class="warning" hidden>This browser is not saving your progress.</p>
+
+    <p id="market-paused" class="paused-banner" hidden>The market is paused. Trading is closed for now.</p>
+
+    <!-- Market page -->
+    <section id="market-page">
+      <div id="welcome" class="welcome" hidden>
+        <p><strong>Welcome!</strong> You start with <span id="welcome-cash"></span> in fake money. Buy characters: buffs push their price up and nerfs push it down. The goal is to climb the ranking.</p>
+        <button id="welcome-close" class="small-button" type="button">Close</button>
+      </div>
+      <h1>Market</h1>
+      <div class="latest-news">
+        <h2>Latest news</h2>
+        <div id="market-news"></div>
+      </div>
+      <div class="movers">
+        <div>
+          <h2>Top gainers</h2>
+          <div id="gainers"></div>
+        </div>
+        <div>
+          <h2>Top losers</h2>
+          <div id="losers"></div>
+        </div>
+      </div>
+      <h2>All characters</h2>
+      <div id="character-list" class="character-list"></div>
+      <p class="note">Percentages show the last <span id="change-window"></span> of market time. The market stops while this page is closed or hidden.</p>
+    </section>
+
+    <!-- Portfolio page -->
+    <section id="portfolio-page" hidden>
+      <h1>Portfolio</h1>
+      <div class="worth">
+        <p id="portfolio-total" class="worth-total"></p>
+        <p id="portfolio-profit" class="worth-profit"></p>
+        <p class="note">Everyone starts with <span id="starting-cash"></span>.</p>
+      </div>
+      <h2>Your shares</h2>
+      <p id="portfolio-empty">You don't own any shares yet. <a href="#/">Pick a character</a> to start.</p>
+      <div id="holding-list" class="character-list"></div>
+      <p class="note">Totals show what you would get by selling everything now, fees included.</p>
+    </section>
+
+    <!-- Ranking page -->
+    <section id="ranking-page" hidden>
+      <h1>Ranking</h1>
+      <div class="worth">
+        <p id="your-rank" class="worth-total"></p>
+        <p id="rank-goal" class="rank-goal"></p>
+      </div>
+      <h2>Richest players</h2>
+      <ol id="ranking-list" class="ranking-list"></ol>
+      <p class="note">Players marked "demo" are simulated, not real people. Totals count cash plus what their shares would sell for now.</p>
+    </section>
+
+    <!-- News page -->
+    <section id="news-page" hidden>
+      <h1>News</h1>
+      <p class="page-intro">Buffs push a price up, nerfs push it down. Most of the change happens right away and the rest comes slowly. Every trade has a fee, so buying every buff is not a sure win.</p>
+      <div id="news-list" class="news-list"></div>
+      <p class="note">News marked "demo" is made up for this prototype. It is not a real patch.</p>
+    </section>
+
+    <!-- Admin page -->
+    <section id="admin-page" hidden>
+      <h1>Admin</h1>
+      <p class="page-intro">Demo only: here anyone can use this page. A real site needs an admin login.</p>
+      <div class="admin-panels">
+        <form id="event-form" class="panel fields">
+          <h2>Launch news</h2>
+          <label for="event-character">Character</label>
+          <select id="event-character"></select>
+          <div class="sides">
+            <label><input type="radio" name="event-kind" value="buff" checked><span>Buff</span></label>
+            <label><input type="radio" name="event-kind" value="nerf"><span>Nerf</span></label>
+          </div>
+          <label for="event-strength">Strength</label>
+          <select id="event-strength"></select>
+          <label for="event-text">Text</label>
+          <textarea id="event-text" rows="3" required></textarea>
+          <label class="check"><input id="event-demo" type="checkbox" checked> Mark as demo (not a real patch)</label>
+          <button class="order-button" type="submit">Publish news</button>
+          <p id="event-result" role="status"></p>
+        </form>
+
+        <form id="character-form" class="panel fields" novalidate>
+          <h2>Add character</h2>
+          <label for="new-name">Name</label>
+          <input id="new-name" type="text" maxlength="30" autocomplete="off">
+          <label for="new-initials">Initials</label>
+          <input id="new-initials" type="text" maxlength="3" autocomplete="off">
+          <label for="new-price">Starting price</label>
+          <input id="new-price" type="number" inputmode="decimal" step="any">
+          <label for="new-color">Color</label>
+          <input id="new-color" type="color" value="#8fb8de">
+          <button class="order-button" type="submit">Add character</button>
+          <p id="character-result" role="status"></p>
+        </form>
+
+        <div class="panel">
+          <h2>Published news</h2>
+          <form id="edit-form" class="fields" novalidate hidden>
+            <label for="edit-text">New text for <span id="edit-name"></span></label>
+            <textarea id="edit-text" rows="3"></textarea>
+            <button class="small-button" type="submit">Save</button>
+            <button id="edit-cancel" class="small-button" type="button">Cancel</button>
+          </form>
+          <p id="manage-news-result" class="result" role="status"></p>
+          <div id="manage-news" class="admin-list"></div>
+          <p class="note">Undo deletes the news and takes back what it did to the price.</p>
+        </div>
+
+        <div class="panel">
+          <h2>Pause or remove</h2>
+          <button id="pause-market" class="small-button" type="button"></button>
+          <p id="remove-result" class="result" role="status"></p>
+          <div id="pause-list" class="admin-list"></div>
+          <p class="note">Only characters added here can be removed, and only while nobody owns their shares.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Character page -->
+    <section id="character-page" hidden>
+      <a class="back" href="#/">← Market</a>
+      <div class="character-head">
+        <span id="character-tile" class="tile tile-large"></span>
+        <div>
+          <h1 id="character-name"></h1>
+          <p><span id="character-price" class="big-price"></span> <span id="character-change" class="big-change"></span></p>
+        </div>
+      </div>
+
+      <div class="chart">
+        <div class="chart-top">
+          <p id="chart-readout" class="chart-readout"></p>
+          <div class="chart-styles" role="radiogroup" aria-label="Chart style">
+            <label><input type="radio" name="chart-style" value="line"><span>Line</span></label>
+            <label><input type="radio" name="chart-style" value="candles"><span>Candles</span></label>
+            <label><input type="radio" name="chart-style" value="detailed"><span>Detailed</span></label>
+          </div>
+        </div>
+        <svg id="chart" role="img" aria-label="Price chart"></svg>
+        <p id="chart-legend" class="chart-legend" hidden>
+          <span><i class="key-average"></i>Average</span>
+          <span id="legend-paid"><i class="key-paid"></i>You paid per share</span>
+          <span><b class="up">▲</b> Buff</span>
+          <span><b class="down">▼</b> Nerf</span>
+        </p>
+      </div>
+
+      <div id="character-news" class="character-news"></div>
+
+      <div class="character-body">
+        <form id="trade-form" class="panel" novalidate>
+          <div class="sides">
+            <label><input type="radio" name="side" value="buy" checked><span>Buy</span></label>
+            <label><input type="radio" name="side" value="sell"><span>Sell</span></label>
+          </div>
+          <label for="shares">Shares</label>
+          <div class="amount">
+            <input id="shares" type="number" inputmode="numeric" min="1" step="1" value="1">
+            <button type="button" id="max-button">Max</button>
+          </div>
+          <dl class="rows">
+            <div><dt>Shares value</dt><dd id="order-subtotal"></dd></div>
+            <div><dt>Fee (<span id="fee-rate"></span>)</dt><dd id="order-fee"></dd></div>
+            <div class="total"><dt id="order-total-label"></dt><dd id="order-total"></dd></div>
+            <div><dt>Price after</dt><dd id="order-price-after"></dd></div>
+          </dl>
+          <p id="order-problem" class="problem"></p>
+          <button id="order-button" class="order-button" type="submit"></button>
+          <p id="order-result" role="status"></p>
+        </form>
+
+        <div class="panel">
+          <h2>Your position</h2>
+          <dl class="rows">
+            <div><dt>Shares</dt><dd id="position-shares"></dd></div>
+            <div><dt>Average cost</dt><dd id="position-average"></dd></div>
+            <div><dt>If you sell now</dt><dd id="position-value"></dd></div>
+            <div class="total"><dt>Profit</dt><dd id="position-profit"></dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Fake money only. Unofficial fan prototype. Other traders are simulated demo players.</p>
+    <a href="#/admin">Admin (demo)</a>
+    <button id="reset-button" type="button">Reset demo</button>
+  </footer>
+
+  <!-- Order matters: each file uses the ones above it. -->
+  <script>
+// ============================================================
+//  NÚMEROS DO JOGO: este é o arquivo para mexer à vontade.
+//  Depois de mudar: salve, recarregue a página e clique em
+//  "Reset demo" no fim do site para começar com os números novos.
+// ============================================================
+const CONFIG = {
+  // --- Dinheiro e limites ---
+  startingCash: 10000,          // dinheiro falso inicial de cada jogador
+  startingPrice: 100,           // preço inicial de todos os personagens
+  minPrice: 1,                  // o preço nunca fica abaixo disto
+  maxSharesPerCharacter: 100,   // máximo de ações por pessoa em cada personagem
+
+  // --- Compra e venda ---
+  feeRate: 0.01,                // taxa por operação (0.01 = 1%)
+  priceImpact: 0.0015,          // quanto cada ação negociada mexe no preço (0.0015 = 0,15%)
+
+  // --- Jogadores falsos (demo) ---
+  demoPlayers: 40,              // quantos existem
+  demoMaxSharesPerTrade: 10,    // máximo de ações por negociação deles
+  demoTradesPerTick: 2,         // quantas negociações a cada passo do mercado
+  demoFeeRate: 0,               // sem taxa, para o dinheiro deles não acabar com o tempo
+
+  // --- Notícias (buff sobe o preço, nerf desce) ---
+  eventStrengths: {             // força: quanto o preço muda no total (0.10 = 10%)
+    small: 0.05,
+    medium: 0.10,
+    big: 0.20,
+  },
+  eventInstantPart: 0.8,        // parte que acontece na hora (0.8 = 80%); o resto vem aos poucos.
+                                // Menos de 0.7: dá para ficar rico só comprando todo buff.
+  eventTicks: 30,               // em quantos passos vem o resto (30 x 3s = 1 min e meio)
+  demoEventTicks: 40,           // uma notícia de exemplo a cada X passos (40 x 3s = 2 min); 0 desliga
+  newsLength: 30,               // quantas notícias ficam guardadas
+  maxNewsTextLength: 140,       // tamanho máximo do texto de uma notícia
+  demoEventTexts: {             // textos de exemplo, em inglês
+    buff: ["Hits harder in this example patch.", "Shorter cooldowns in this example patch."],
+    nerf: ["Less damage in this example patch.", "Longer cooldowns in this example patch."],
+  },
+
+  // --- Ritmo ---
+  tickSeconds: 3,               // o mercado se mexe a cada X segundos
+  historyLength: 100,           // passos guardados; a variação compara com o mais antigo (100 x 3s = 5 min)
+
+  // --- Personagens ---
+  // id: nome interno, sem espaço e sem repetir. color: cor do quadradinho.
+  characters: [
+    { id: "honored-one",       name: "Honored One",       initials: "HO", color: "#8fd3ff" },
+    { id: "vessel",            name: "Vessel",            initials: "VE", color: "#ff8a80" },
+    { id: "restless-gambler",  name: "Restless Gambler",  initials: "RG", color: "#7be0a3" },
+    { id: "ten-shadows",       name: "Ten Shadows",       initials: "TS", color: "#a9b4e8" },
+    { id: "perfection",        name: "Perfection",        initials: "PE", color: "#b8d0d6" },
+    { id: "blood-manipulator", name: "Blood Manipulator", initials: "BM", color: "#f27a93" },
+    { id: "switcher",          name: "Switcher",          initials: "SW", color: "#e3a97c" },
+    { id: "defense-attorney",  name: "Defense Attorney",  initials: "DA", color: "#e6cf6b" },
+    { id: "cursed-partners",   name: "Cursed Partners",   initials: "CP", color: "#e9a6e0" },
+    { id: "puppet-master",     name: "Puppet Master",     initials: "PM", color: "#c2a58f" },
+    { id: "salaryman",         name: "Salaryman",         initials: "SM", color: "#d9d2a4" },
+    { id: "locust-guy",        name: "Locust Guy",        initials: "LG", color: "#b5d65c" },
+    { id: "star-rage",         name: "Star Rage",         initials: "SR", color: "#ffb35c" },
+    { id: "crow-charmer",      name: "Crow Charmer",      initials: "CC", color: "#b79cf0" },
+    { id: "sky-assassin",      name: "Sky Assassin",      initials: "SA", color: "#6fd6d0" },
+  ],
+};
+
+if (typeof module !== "undefined") module.exports = CONFIG; // used by the tests
+
+</script>
+  <script>
+// Market rules: prices, buying and selling. Nothing here touches the page or
+// the browser storage, so this file can move to a server later.
+//
+// Price model: every share bought multiplies the price by e^priceImpact and
+// every share sold divides it by the same amount. An order pays for each step
+// along the way, so buying and selling back returns the same money minus fees.
+const Market = {
+  USER_ID: "you",
+
+  // ---------- Creating the market ----------
+
+  createState(config, random = Math.random) {
+    const state = { version: 1, characters: {}, players: {} };
+    Market.fillMissing(state, config);
+    state.players[Market.USER_ID] = Market.createPlayer("You", false, config);
+    for (let i = 1; i <= config.demoPlayers; i++) {
+      const player = Market.createPlayer("Player " + i, true, config);
+      Market.giveStartingShares(player, config, random);
+      state.players["demo-" + i] = player;
+    }
+    return state;
+  },
+
+  createPlayer(name, isDemo, config) {
+    return { name, isDemo, cash: config.startingCash, holdings: {} };
+  },
+
+  // Also updates a market that is already saved: new characters in config.js
+  // join it, and saves from older versions get the lists they are missing.
+  fillMissing(state, config) {
+    if (!state.news) state.news = [];
+    if (!state.step) state.step = 0; // how many market steps have passed
+    if (!state.addedCharacters) state.addedCharacters = [];
+    if (!state.lastNewsId) state.lastNewsId = 0;
+    for (const item of state.news) {
+      if (item.id) continue;
+      item.id = ++state.lastNewsId;
+      item.moved = eventSize(config, item) - item.movePerTick * item.ticksLeft;
+    }
+    if (state.ticksToDemoEvent === undefined) state.ticksToDemoEvent = Math.ceil(config.demoEventTicks / 4);
+    for (const { id } of config.characters) {
+      if (!state.characters[id]) {
+        state.characters[id] = { price: config.startingPrice, history: [config.startingPrice] };
+      }
+    }
+  },
+
+  // Demo players swap about half of their cash for shares at the opening price.
+  // Their total wealth is still startingCash, and they have something to sell.
+  giveStartingShares(player, config, random) {
+    for (let attempt = 0; attempt < 100 && player.cash > config.startingCash / 2; attempt++) {
+      const { id } = pickRandom(config.characters, random);
+      const shares = randomShares(config, random);
+      const cost = roundCents(shares * config.startingPrice);
+      if (cost > player.cash) continue;
+      if (Market.sharesOwned(player, id) + shares > config.maxSharesPerCharacter) continue;
+      player.cash = roundCents(player.cash - cost);
+      addShares(player, id, shares, cost);
+    }
+  },
+
+  // ---------- Reading the market ----------
+
+  // Every character: the ones in config.js plus the ones added by an admin.
+  characters(state, config) {
+    return [...config.characters, ...state.addedCharacters];
+  },
+
+  sharesOwned(player, characterId) {
+    return player.holdings[characterId] ? player.holdings[characterId].shares : 0;
+  },
+
+  // What the player would receive by selling every share of a character now.
+  // Price x shares would be too high: selling lowers the price and has a fee.
+  // Works during a pause too, so totals do not change when trading stops.
+  saleValue(state, config, playerId, characterId) {
+    const player = state.players[playerId];
+    const owned = Market.sharesOwned(player, characterId);
+    return owned > 0 ? sellOrder(config, player, state.characters[characterId], owned).total : 0;
+  },
+
+  // Cash plus the sale value of everything the player owns.
+  netWorth(state, config, playerId) {
+    const player = state.players[playerId];
+    let total = player.cash;
+    for (const id in player.holdings) total += Market.saleValue(state, config, playerId, id);
+    return roundCents(total);
+  },
+
+  // Every player, richest first: [{ id, name, isDemo, netWorth }].
+  ranking(state, config) {
+    return Object.keys(state.players)
+      .map((id) => {
+        const { name, isDemo } = state.players[id];
+        return { id, name, isDemo, netWorth: Market.netWorth(state, config, id) };
+      })
+      .sort((a, b) => b.netWorth - a.netWorth);
+  },
+
+  // Change compared with the oldest saved price: 0.05 means +5%.
+  change(character) {
+    return character.price / character.history[0] - 1;
+  },
+
+  // ---------- Trading ----------
+
+  // Works out an order without doing it. side is "buy" or "sell".
+  // Returns { ok: true, subtotal, fee, total, priceAfter } or { ok: false, reason }.
+  quote(state, config, playerId, characterId, side, shares) {
+    const player = state.players[playerId];
+    const character = state.characters[characterId];
+    if (!player || !character) return refuse("Unknown player or character.");
+    if (side !== "buy" && side !== "sell") return refuse("Unknown order type.");
+    if (state.paused) return refuse("The market is paused.");
+    if (character.paused) return refuse("Trading is paused for this character.");
+    if (!Number.isSafeInteger(shares) || shares < 1) return refuse("Enter a whole number of shares, 1 or more.");
+
+    const owned = Market.sharesOwned(player, characterId);
+    if (side === "buy") {
+      if (owned + shares > config.maxSharesPerCharacter) {
+        return refuse("Limit is " + config.maxSharesPerCharacter + " shares per character. You own " + owned + ".");
+      }
+      const order = buyOrder(config, player, character, shares);
+      return order.total > player.cash ? refuse("Not enough cash.") : order;
+    }
+    if (shares > owned) return refuse(owned === 0 ? "You don't own any shares." : "You only own " + owned + ".");
+    return sellOrder(config, player, character, shares);
+  },
+
+  // Does the order if it is allowed. Returns the same result as quote(), and
+  // for a sale also the profit (negative for a loss).
+  trade(state, config, playerId, characterId, side, shares) {
+    const order = Market.quote(state, config, playerId, characterId, side, shares);
+    if (!order.ok) return order;
+    const player = state.players[playerId];
+    state.characters[characterId].price = order.priceAfter;
+    if (side === "buy") {
+      player.cash = roundCents(player.cash - order.total);
+      addShares(player, characterId, shares, order.total);
+      return order;
+    }
+    player.cash = roundCents(player.cash + order.total);
+    const paid = removeShares(player, characterId, shares);
+    return { ...order, profit: roundCents(order.total - paid) };
+  },
+
+  // Largest order the player can make right now (0 if none).
+  maxShares(state, config, playerId, characterId, side) {
+    const owned = Market.sharesOwned(state.players[playerId], characterId);
+    if (side === "sell") return owned;
+    for (let shares = config.maxSharesPerCharacter - owned; shares > 0; shares--) {
+      if (Market.quote(state, config, playerId, characterId, "buy", shares).ok) return shares;
+    }
+    return 0;
+  },
+
+  // ---------- News ----------
+
+  // Publishes a buff or nerf. Most of the price change happens now and the rest
+  // over the next steps. What is left has to be small enough that buying every
+  // buff is not a sure win (see eventInstantPart in config.js).
+  // event: { characterId, kind ("buff" or "nerf"), strength ("small"...), text, isDemo }
+  addEvent(state, config, event, time = Date.now()) {
+    const { characterId, kind, strength, text, isDemo } = event;
+    if (!state.characters[characterId]) return refuse("Unknown character.");
+    if (kind !== "buff" && kind !== "nerf") return refuse("Choose buff or nerf.");
+    if (!Object.hasOwn(config.eventStrengths, strength)) return refuse("Unknown strength.");
+    const problem = newsTextProblem(text, config);
+    if (problem) return refuse(problem);
+
+    const total = eventSize(config, event);
+    const instant = config.eventTicks > 0 ? total * config.eventInstantPart : total;
+    const moved = movePrice(state.characters[characterId], instant, config); // so it can be undone
+    state.news.unshift({
+      id: ++state.lastNewsId, moved, characterId, kind, strength, text: text.trim(), isDemo: Boolean(isDemo), time, step: state.step,
+      movePerTick: config.eventTicks > 0 ? (total - instant) / config.eventTicks : 0,
+      ticksLeft: config.eventTicks,
+    });
+    state.news.length = Math.min(state.news.length, config.newsLength);
+    return { ok: true };
+  },
+
+  // ---------- Admin ----------
+  // These do not check who is asking. On a real site the server must do that.
+
+  // Changes only the text. The price is not touched.
+  editEventText(state, config, newsId, text) {
+    const item = state.news.find(({ id }) => id === newsId);
+    if (!item) return refuse("This news no longer exists.");
+    const problem = newsTextProblem(text, config);
+    if (problem) return refuse(problem);
+    item.text = text.trim();
+    return { ok: true };
+  },
+
+  // Deletes the news and takes back what it moved so far. Price changes from
+  // trades and other news stay.
+  undoEvent(state, config, newsId) {
+    const item = state.news.find(({ id }) => id === newsId);
+    if (!item) return refuse("This news no longer exists.");
+    movePrice(state.characters[item.characterId], -item.moved, config);
+    state.news = state.news.filter((other) => other !== item);
+    return { ok: true };
+  },
+
+  // Adds a character while the market runs. info: { name, initials, color, price }
+  // It starts paused, so nobody buys it before the admin checks it.
+  addCharacter(state, config, info) {
+    const name = String(info.name).trim();
+    const initials = String(info.initials).trim().toUpperCase();
+    const { color, price } = info;
+    const sameName = (other) => other.name.toLowerCase() === name.toLowerCase();
+    if (!name || name.length > 30) return refuse("Enter a name with up to 30 characters.");
+    if (Market.characters(state, config).some(sameName)) return refuse("There is already a character with this name.");
+    if (!/^[A-Z0-9]{1,3}$/.test(initials)) return refuse("Initials are 1 to 3 letters or numbers.");
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return refuse("Choose a color.");
+    if (!(price >= config.minPrice && price <= config.startingCash)) {
+      return refuse("The price must be from " + config.minPrice + " to " + config.startingCash + ".");
+    }
+    const numbers = state.addedCharacters.map((added) => Number(added.id.replace("added-", "")));
+    const id = "added-" + (Math.max(0, ...numbers) + 1);
+    state.addedCharacters.push({ id, name, initials, color });
+    state.characters[id] = { price, history: [price], paused: true };
+    return { ok: true };
+  },
+
+  // Removes a character added by mistake, only while nobody owns its shares.
+  removeCharacter(state, characterId) {
+    if (!state.addedCharacters.some(({ id }) => id === characterId)) {
+      return refuse("Only characters added here can be removed.");
+    }
+    const owners = Object.values(state.players).filter((player) => Market.sharesOwned(player, characterId) > 0).length;
+    if (owners > 0) return refuse("Can't remove it: " + owners + (owners === 1 ? " player owns" : " players own") + " shares.");
+    state.addedCharacters = state.addedCharacters.filter(({ id }) => id !== characterId);
+    state.news = state.news.filter((item) => item.characterId !== characterId);
+    delete state.characters[characterId];
+    return { ok: true };
+  },
+
+  // While the market is paused nothing changes: no trades and no market steps.
+  setMarketPaused(state, paused) {
+    state.paused = paused;
+  },
+
+  // While a character is paused nobody trades it, and its news waits to finish.
+  setCharacterPaused(state, characterId, paused) {
+    if (state.characters[characterId]) state.characters[characterId].paused = paused;
+  },
+
+  // ---------- Time passing ----------
+
+  // One market step: news and demo trades move prices, then they go into the history.
+  tick(state, config, random = Math.random) {
+    if (state.paused) return;
+    state.step++;
+    const demoIds = Object.keys(state.players).filter((id) => state.players[id].isDemo);
+    for (let i = 0; i < config.demoTradesPerTick && demoIds.length > 0; i++) {
+      demoTrade(state, config, pickRandom(demoIds, random), random);
+    }
+    for (const item of state.news) {
+      if (item.ticksLeft <= 0 || state.characters[item.characterId].paused) continue;
+      item.moved += movePrice(state.characters[item.characterId], item.movePerTick, config);
+      item.ticksLeft--;
+    }
+    if (config.demoEventTicks > 0 && --state.ticksToDemoEvent <= 0) {
+      demoEvent(state, config, random);
+      state.ticksToDemoEvent = config.demoEventTicks;
+    }
+    for (const id in state.characters) {
+      const { price, history } = state.characters[id];
+      history.push(price);
+      while (history.length > config.historyLength) history.shift();
+    }
+  },
+};
+
+// ---------- Helpers used only in this file ----------
+
+function refuse(reason) {
+  return { ok: false, reason };
+}
+
+function buyOrder(config, player, { price }, shares) {
+  const subtotal = roundCentsUp(orderValue(price, shares, config.priceImpact));
+  const fee = roundCentsUp(subtotal * feeRateOf(config, player));
+  const priceAfter = price * Math.exp(config.priceImpact * shares);
+  return { ok: true, subtotal, fee, total: roundCents(subtotal + fee), priceAfter };
+}
+
+function sellOrder(config, player, { price }, shares) {
+  const subtotal = roundCentsDown(orderValue(price, shares, -config.priceImpact));
+  const fee = roundCentsUp(subtotal * feeRateOf(config, player));
+  const priceAfter = Math.max(config.minPrice, price * Math.exp(-config.priceImpact * shares));
+  return { ok: true, subtotal, fee, total: roundCents(subtotal - fee), priceAfter };
+}
+
+function feeRateOf(config, player) {
+  return player.isDemo ? config.demoFeeRate : config.feeRate;
+}
+
+// Multiplies the price by e^amount, never going below the minimum.
+// Returns the amount it really moved, which is smaller if it hit the minimum.
+function movePrice(character, amount, config) {
+  const before = character.price;
+  character.price = Math.max(config.minPrice, before * Math.exp(amount));
+  return Math.log(character.price / before);
+}
+
+// How far an event moves the price in total, as a power of e like trades.
+// This way a nerf exactly undoes a buff of the same strength.
+function eventSize(config, { kind, strength }) {
+  return Math.log(1 + (config.eventStrengths[strength] || 0)) * (kind === "buff" ? 1 : -1);
+}
+
+function newsTextProblem(text, config) {
+  if (typeof text !== "string" || !text.trim()) return "Write the news text.";
+  if (text.trim().length > config.maxNewsTextLength) return "Use up to " + config.maxNewsTextLength + " characters.";
+  return "";
+}
+
+// Money for an order whose price moves by e^impact with each share.
+function orderValue(price, shares, impact) {
+  if (impact === 0) return price * shares;
+  return (price * Math.expm1(impact * shares)) / impact;
+}
+
+// Money is kept in whole cents. Rounding never favours the trader.
+// The tiny 1e-6 ignores floating-point noise such as 5.000000001 cents.
+function roundCents(value) {
+  return Math.round(value * 100) / 100;
+}
+function roundCentsUp(value) {
+  return Math.ceil(value * 100 - 1e-6) / 100;
+}
+function roundCentsDown(value) {
+  return Math.floor(value * 100 + 1e-6) / 100;
+}
+
+// "invested" is what the player paid for the shares they still own, fees included.
+function addShares(player, characterId, shares, cost) {
+  const holding = player.holdings[characterId] || { shares: 0, invested: 0 };
+  holding.shares += shares;
+  holding.invested = roundCents(holding.invested + cost);
+  player.holdings[characterId] = holding;
+}
+
+// Returns what the player had paid for the removed shares.
+function removeShares(player, characterId, shares) {
+  const holding = player.holdings[characterId];
+  const paid = roundCents(holding.invested * (shares / holding.shares));
+  holding.invested = roundCents(holding.invested - paid);
+  holding.shares -= shares;
+  if (holding.shares === 0) delete player.holdings[characterId];
+  return paid;
+}
+
+function pickRandom(list, random) {
+  return list[Math.floor(random() * list.length)];
+}
+
+function randomShares(config, random) {
+  return 1 + Math.floor(random() * config.demoMaxSharesPerTrade);
+}
+
+// Demo players follow the same rules as everyone: a refused order does nothing.
+function demoTrade(state, config, playerId, random) {
+  const shares = randomShares(config, random);
+  if (random() < 0.5) {
+    Market.trade(state, config, playerId, pickRandom(Market.characters(state, config), random).id, "buy", shares);
+    return;
+  }
+  const player = state.players[playerId];
+  const ownedIds = Object.keys(player.holdings);
+  if (ownedIds.length === 0) return;
+  const characterId = pickRandom(ownedIds, random);
+  Market.trade(state, config, playerId, characterId, "sell", Math.min(shares, Market.sharesOwned(player, characterId)));
+}
+
+function demoEvent(state, config, random) {
+  const open = Market.characters(state, config).filter(({ id }) => !state.characters[id].paused);
+  if (open.length === 0) return;
+  const character = pickRandom(open, random);
+  const kind = random() < 0.5 ? "buff" : "nerf";
+  const strength = pickRandom(Object.keys(config.eventStrengths), random);
+  const text = pickRandom(config.demoEventTexts[kind], random);
+  Market.addEvent(state, config, { characterId: character.id, kind, strength, text, isDemo: true });
+}
+
+if (typeof module !== "undefined") module.exports = Market; // used by the tests
+
+</script>
+  <script>
+// The price chart on the character page, drawn with SVG in three styles:
+//   line      the price, with a few guide lines
+//   candles   one candle for every few steps: start, end, highest and lowest
+//   detailed  the line plus its average, what the user paid and the news
+// It only draws what it receives and knows nothing about the market.
+const PriceChart = {
+  HEIGHT: 240,
+  PADDING: { top: 16, right: 66, bottom: 30 }, // room for the prices and times
+  STEPS_PER_CANDLE: 5,
+  STEPS_IN_AVERAGE: 10,
+
+  // svg: where to draw. readout: text that describes the point under the pointer.
+  create(svg, readout) {
+    const chart = { svg, readout, data: null, pointerX: null };
+    const redrawAt = (x) => {
+      chart.pointerX = x;
+      if (chart.data) PriceChart.draw(chart, chart.data);
+    };
+    const follow = (event) => redrawAt(event.clientX - svg.getBoundingClientRect().left);
+    svg.addEventListener("pointerdown", follow);
+    svg.addEventListener("pointermove", follow);
+    svg.addEventListener("pointerleave", () => redrawAt(null));
+    svg.addEventListener("pointercancel", () => redrawAt(null));
+    window.addEventListener("resize", () => redrawAt(null));
+    return chart;
+  },
+
+  // data: {
+  //   style ("line", "candles" or "detailed"),
+  //   prices (oldest first), lastStep (market step of the newest price),
+  //   direction ("up", "down" or "flat"), secondsPerPoint, formatPrice,
+  //   paid (average paid per share, or null), news ([{ step, kind }])
+  // }
+  draw(chart, data) {
+    chart.data = data;
+    const { svg, readout } = chart;
+    const { style, prices, direction, secondsPerPoint, formatPrice } = data;
+    const { HEIGHT, PADDING } = PriceChart;
+    const width = svg.clientWidth;
+    if (width === 0) return; // the page is hidden
+
+    svg.setAttribute("viewBox", `0 0 ${width} ${HEIGHT}`);
+    svg.setAttribute("class", direction); // the colors come from style.css
+    svg.replaceChildren();
+    const last = prices.length - 1;
+    if (last < 1) {
+      readout.textContent = "The chart starts when the market moves.";
+      return;
+    }
+
+    const low = Math.min(...prices);
+    const high = Math.max(...prices);
+    const showPaid = style === "detailed" && data.paid !== null;
+    const { min, max } = showPaid
+      ? priceRange(Math.min(low, data.paid), Math.max(high, data.paid))
+      : priceRange(low, high);
+    const right = width - PADDING.right;
+    const bottom = HEIGHT - PADDING.bottom;
+    const area = {
+      right, bottom, last,
+      x: (i) => (i / last) * right,
+      y: (price) => bottom - ((price - min) / (max - min)) * (bottom - PADDING.top),
+      // Position of the pointer from 0 (left) to 1 (right), or null.
+      pointer: chart.pointerX === null ? null : Math.min(1, Math.max(0, chart.pointerX / right)),
+    };
+
+    for (const tick of priceTicks(min, max)) {
+      addSvg(svg, "line", { class: "chart-guide", x1: 0, x2: right, y1: area.y(tick), y2: area.y(tick) });
+      addSvg(svg, "text", { x: right + 12, y: area.y(tick) + 4 }, formatPrice(tick));
+    }
+    addSvg(svg, "text", { x: 0, y: HEIGHT - 8 }, timeText(last * secondsPerPoint) + " ago");
+    addSvg(svg, "text", { x: right, y: HEIGHT - 8, "text-anchor": "end" }, "Now");
+
+    if (style === "detailed") drawDetails(svg, data, area, showPaid);
+    const pointed = style === "candles" ? drawCandles(svg, data, area) : drawLine(svg, data, area);
+
+    const summary = "Low " + formatPrice(low) + " · High " + formatPrice(high);
+    readout.textContent = pointed || summary;
+    svg.setAttribute("aria-label", "Price chart. " + summary);
+  },
+};
+
+// ---------- The styles: each returns the text for the pointed spot, or "" ----------
+
+function drawLine(svg, { prices, secondsPerPoint, formatPrice }, { x, y, last, right, bottom, pointer }) {
+  const line = pointsText(prices, x, y);
+  addSvg(svg, "polygon", { class: "chart-area", points: `0,${bottom} ${line} ${right},${bottom}` });
+  addSvg(svg, "polyline", { class: "chart-line", points: line });
+
+  // Mark the point under the pointer, or the newest one.
+  const selected = pointer === null ? last : Math.round(pointer * last);
+  const dot = { cx: x(selected), cy: y(prices[selected]), r: 6 };
+  if (pointer === null) addSvg(svg, "circle", { class: "chart-pulse", ...dot });
+  else addSvg(svg, "line", { class: "chart-pointer", x1: dot.cx, x2: dot.cx, y1: 0, y2: bottom });
+  addSvg(svg, "circle", { class: "chart-dot", ...dot });
+  if (pointer === null) return "";
+  const secondsAgo = (last - selected) * secondsPerPoint;
+  return formatPrice(prices[selected]) + (secondsAgo > 0 ? " · " + timeText(secondsAgo) + " ago" : " · now");
+}
+
+function drawCandles(svg, { prices, lastStep, formatPrice }, { y, right, bottom, pointer }) {
+  const candles = makeCandles(prices, lastStep, PriceChart.STEPS_PER_CANDLE);
+  const slot = right / candles.length;
+  const selected = pointer === null ? -1 : Math.min(candles.length - 1, Math.floor(pointer * candles.length));
+  candles.forEach(({ start, end, low, high }, i) => {
+    const middle = (i + 0.5) * slot;
+    const top = y(Math.max(start, end));
+    const height = Math.max(2, y(Math.min(start, end)) - top);
+    const bodyWidth = Math.min(18, slot * 0.6);
+    const direction = end > start ? "up" : end < start ? "down" : "flat";
+    if (i === selected) addSvg(svg, "line", { class: "chart-pointer", x1: middle, x2: middle, y1: 0, y2: bottom });
+    addSvg(svg, "line", { class: "candle " + direction, x1: middle, x2: middle, y1: y(high), y2: y(low) });
+    addSvg(svg, "rect", { class: "candle " + direction, x: middle - bodyWidth / 2, y: top, width: bodyWidth, height });
+  });
+  if (selected < 0) return "";
+  const { start, end, low, high } = candles[selected];
+  return formatPrice(start) + " → " + formatPrice(end) + " · Low " + formatPrice(low) + " · High " + formatPrice(high);
+}
+
+function drawDetails(svg, { prices, lastStep, news, paid }, { x, y, last, right, bottom }, showPaid) {
+  for (const { step, kind } of news) {
+    const i = last - (lastStep - step);
+    if (!(i >= 0)) continue; // older than the chart
+    const direction = kind === "buff" ? "up" : "down";
+    addSvg(svg, "line", { class: "chart-news " + direction, x1: x(i), x2: x(i), y1: 14, y2: bottom });
+    addSvg(svg, "text", { class: "chart-news-mark " + direction, x: x(i), y: 11, "text-anchor": "middle" }, kind === "buff" ? "▲" : "▼");
+  }
+  const average = movingAverage(prices, PriceChart.STEPS_IN_AVERAGE);
+  addSvg(svg, "polyline", { class: "chart-average", points: pointsText(average, x, y) });
+  if (showPaid) addSvg(svg, "line", { class: "chart-paid", x1: 0, x2: right, y1: y(paid), y2: y(paid) });
+}
+
+// ---------- Helpers used only in this file ----------
+
+function addSvg(parent, tag, attributes, text = "") {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const name in attributes) element.setAttribute(name, attributes[name]);
+  element.textContent = text;
+  parent.append(element);
+}
+
+function pointsText(prices, x, y) {
+  return prices.map((price, i) => x(i).toFixed(1) + "," + y(price).toFixed(1)).join(" ");
+}
+
+// The chart always covers at least 2% of the price, so a tiny move does not
+// look like a crash.
+function priceRange(low, high) {
+  const extra = Math.max(0, high * 0.02 - (high - low)) / 2;
+  return { min: low - extra, max: high + extra };
+}
+
+// Round prices for the guide lines, e.g. 98, 100, 102.
+function priceTicks(min, max) {
+  const roughStep = (max - min) / 3;
+  const power = 10 ** Math.floor(Math.log10(roughStep));
+  const step = [1, 2, 5, 10].find((n) => n * power >= roughStep) * power;
+  const ticks = [];
+  for (let n = Math.ceil(min / step); n * step <= max; n++) ticks.push(n * step);
+  return ticks;
+}
+
+// Groups prices into candles. Groups follow the market step, not the position
+// in the list, so finished candles keep their shape while the chart moves.
+// Each candle starts at the price where the one before it ended.
+function makeCandles(prices, lastStep, size) {
+  const candles = [];
+  let group = null;
+  prices.forEach((price, i) => {
+    const newGroup = Math.floor((lastStep - (prices.length - 1 - i)) / size);
+    if (newGroup !== group) {
+      const start = i > 0 ? prices[i - 1] : price;
+      candles.push({ start, end: start, low: start, high: start });
+      group = newGroup;
+    }
+    const candle = candles[candles.length - 1];
+    candle.end = price;
+    candle.low = Math.min(candle.low, price);
+    candle.high = Math.max(candle.high, price);
+  });
+  return candles;
+}
+
+// Average of each price and the ones just before it.
+function movingAverage(prices, size) {
+  return prices.map((_, i) => {
+    const recent = prices.slice(Math.max(0, i - size + 1), i + 1);
+    return recent.reduce((sum, price) => sum + price, 0) / recent.length;
+  });
+}
+
+function timeText(seconds) {
+  return seconds < 60 ? Math.round(seconds) + " s" : Math.round(seconds / 60) + " min";
+}
+
+if (typeof module !== "undefined") module.exports = { priceRange, priceTicks, makeCandles, movingAverage, timeText }; // used by the tests
+
+</script>
+  <script>
+// The admin panel: launch, edit and undo news, add and remove characters,
+// and pause trading.
+// DEMO ONLY: anyone who opens the page can use it. On a real site the server
+// must check that the person is an admin before accepting any of this.
+const AdminPage = {
+  pauseRows: [],
+  shownCharacters: "",
+  shownNews: "",
+  editingId: null, // the news being edited, if any
+
+  // Called once, when the page loads.
+  start() {
+    byId("event-text").maxLength = CONFIG.maxNewsTextLength;
+    for (const strength in CONFIG.eventStrengths) {
+      const percent = Number((CONFIG.eventStrengths[strength] * 100).toFixed(1));
+      byId("event-strength").add(new Option(strength + " (about " + percent + "%)", strength));
+    }
+    byId("new-price").value = CONFIG.startingPrice;
+    byId("event-form").addEventListener("submit", AdminPage.launchEvent);
+    byId("character-form").addEventListener("submit", AdminPage.addCharacter);
+    byId("edit-text").maxLength = CONFIG.maxNewsTextLength;
+    byId("edit-form").addEventListener("submit", AdminPage.saveEdit);
+    byId("edit-cancel").addEventListener("click", AdminPage.closeEdit);
+    byId("pause-market").addEventListener("click", () => {
+      updateMarket(() => Market.setMarketPaused(state, !state.paused));
+    });
+  },
+
+  launchEvent(event) {
+    event.preventDefault();
+    const news = {
+      characterId: byId("event-character").value,
+      kind: document.querySelector("input[name=event-kind]:checked").value,
+      strength: byId("event-strength").value,
+      text: byId("event-text").value,
+      isDemo: byId("event-demo").checked,
+    };
+    const result = updateMarket(() => Market.addEvent(state, CONFIG, news));
+    AdminPage.showResult("event-result", result, "News published.");
+    if (result.ok) byId("event-text").value = "";
+  },
+
+  addCharacter(event) {
+    event.preventDefault();
+    const info = {
+      name: byId("new-name").value,
+      initials: byId("new-initials").value,
+      color: byId("new-color").value,
+      price: byId("new-price").valueAsNumber,
+    };
+    const result = updateMarket(() => Market.addCharacter(state, CONFIG, info));
+    AdminPage.showResult("character-result", result, info.name.trim() + " was added, paused. Check it, then press Resume.");
+    if (!result.ok) return;
+    byId("character-form").reset();
+    byId("new-price").value = CONFIG.startingPrice;
+  },
+
+  showResult(id, result, successText) {
+    setText(id, result.ok ? successText : result.reason);
+    byId(id).classList.remove("up", "down");
+    byId(id).classList.add(result.ok ? "up" : "down");
+  },
+
+  startEdit(item, name) {
+    AdminPage.editingId = item.id;
+    setText("edit-name", name);
+    setText("manage-news-result", "");
+    byId("edit-text").value = item.text;
+    byId("edit-form").hidden = false;
+    byId("edit-text").focus();
+  },
+
+  closeEdit() {
+    AdminPage.editingId = null;
+    byId("edit-form").hidden = true;
+  },
+
+  saveEdit(event) {
+    event.preventDefault();
+    const text = byId("edit-text").value;
+    const result = updateMarket(() => Market.editEventText(state, CONFIG, AdminPage.editingId, text));
+    AdminPage.showResult("manage-news-result", result, "Text saved.");
+    if (result.ok) AdminPage.closeEdit();
+  },
+
+  undoNews(newsId) {
+    const result = updateMarket(() => Market.undoEvent(state, CONFIG, newsId));
+    AdminPage.showResult("manage-news-result", result, "News undone.");
+    if (newsId === AdminPage.editingId) AdminPage.closeEdit();
+  },
+
+  // Called every time the market changes while this page is open.
+  render() {
+    const characters = Market.characters(state, CONFIG);
+    AdminPage.updateCharacterMenu(characters);
+    AdminPage.updateNewsList(characters);
+    setText("pause-market", state.paused ? "Resume the whole market" : "Pause the whole market");
+    updateRows(AdminPage.pauseRows, characters, () => AdminPage.createPauseRow(), (row, info) => {
+      const { paused } = state.characters[info.id];
+      row.characterId = info.id;
+      row.name.textContent = info.name;
+      row.status.textContent = paused ? "Paused" : "";
+      row.button.textContent = paused ? "Resume" : "Pause";
+      row.button.setAttribute("aria-label", row.button.textContent + " " + info.name);
+      row.remove.setAttribute("aria-label", "Remove " + info.name);
+      row.remove.hidden = !state.addedCharacters.some(({ id }) => id === info.id);
+    });
+  },
+
+  // Rebuilt only when the list changes, so it does not close while in use.
+  updateCharacterMenu(characters) {
+    const ids = characters.map((info) => info.id).join();
+    if (ids === AdminPage.shownCharacters) return;
+    AdminPage.shownCharacters = ids;
+    const menu = byId("event-character");
+    const selected = menu.value;
+    menu.replaceChildren(...characters.map((info) => new Option(info.name, info.id)));
+    if (characters.some((info) => info.id === selected)) menu.value = selected;
+  },
+
+  // Rebuilt only when the news changes, so a button never switches to other news
+  // while it is being pressed.
+  updateNewsList(characters) {
+    const contents = JSON.stringify(state.news.map(({ id, text }) => [id, text]));
+    if (contents === AdminPage.shownNews) return;
+    AdminPage.shownNews = contents;
+    const list = byId("manage-news");
+    list.replaceChildren();
+    if (state.news.length === 0) addElement(list, "p", "note").textContent = "No news yet.";
+    for (const item of state.news) {
+      const info = characters.find(({ id }) => id === item.characterId);
+      const name = info ? info.name : item.characterId;
+      const row = addElement(list, "div", "pause-row");
+      const box = addElement(row, "span", "row-name");
+      addElement(box, "span", "").textContent = name + ", " + item.strength + " " + item.kind;
+      addElement(box, "span", "news-text").textContent = item.text;
+      AdminPage.addButton(row, "Edit", name, () => AdminPage.startEdit(item, name));
+      AdminPage.addButton(row, "Undo", name, () => AdminPage.undoNews(item.id));
+    }
+  },
+
+  addButton(parent, text, name, onClick) {
+    const button = addElement(parent, "button", "small-button");
+    button.type = "button";
+    button.textContent = text;
+    button.setAttribute("aria-label", text + " " + name);
+    button.addEventListener("click", onClick);
+    return button;
+  },
+
+  createPauseRow() {
+    const link = addElement(byId("pause-list"), "div", "pause-row");
+    const name = addElement(link, "span", "row-name");
+    const status = addElement(link, "span", "paused-text");
+    const row = { link, name, status, characterId: null };
+    row.remove = AdminPage.addButton(link, "Remove", "", () => {
+      const result = updateMarket(() => Market.removeCharacter(state, row.characterId));
+      AdminPage.showResult("remove-result", result, "Character removed.");
+    });
+    row.button = AdminPage.addButton(link, "Pause", "", () => {
+      updateMarket(() => {
+        const { paused } = state.characters[row.characterId];
+        Market.setCharacterPaused(state, row.characterId, !paused);
+      });
+    });
+    return row;
+  },
+};
+
+</script>
+  <script>
+// Everything on screen. It reads the market and shows it; the rules are in market.js.
+
+let state = MarketStorage.load() || Market.createState(CONFIG);
+Market.fillMissing(state, CONFIG);
+
+const MOVERS_SHOWN = 3;
+const RANKING_SHOWN = 10;
+const NEWS_SHOWN = 20;
+const byId = (id) => document.getElementById(id);
+const moneyFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const money = (value) => moneyFormat.format(value);
+
+// ---------- Saving ----------
+
+function save() {
+  byId("save-warning").hidden = MarketStorage.save(state);
+}
+
+// Runs a change on the newest saved market, so two open tabs do not undo each other.
+function updateMarket(change) {
+  state = MarketStorage.load() || state;
+  Market.fillMissing(state, CONFIG);
+  const result = change();
+  save();
+  render();
+  return result;
+}
+
+// ---------- Small pieces shared by all pages ----------
+
+function setText(id, text) {
+  byId(id).textContent = text;
+}
+
+// Shows a value with an arrow and color: green when up, red when down.
+function showSigned(element, direction, text) {
+  element.textContent = { flat: "", up: "▲ ", down: "▼ " }[direction] + text;
+  element.classList.remove("up", "down", "flat");
+  element.classList.add(direction);
+}
+
+const percentText = (value) => (Math.abs(value) * 100).toFixed(2) + "%";
+
+function directionOf(change) {
+  if (percentText(change) === "0.00%") return "flat";
+  return change > 0 ? "up" : "down";
+}
+
+function showChange(element, change) {
+  showSigned(element, directionOf(change), percentText(change));
+}
+
+function showProfit(element, profit, paid) {
+  const direction = Math.abs(profit) < 0.005 ? "flat" : profit > 0 ? "up" : "down";
+  showSigned(element, direction, money(Math.abs(profit)) + " (" + percentText(profit / paid) + ")");
+}
+
+function showTile(element, info) {
+  element.textContent = info.initials;
+  element.style.setProperty("--character-color", info.color);
+}
+
+function addElement(parent, tag, className) {
+  const element = document.createElement(tag);
+  element.className = className;
+  parent.append(element);
+  return element;
+}
+
+// ---------- Animated money ----------
+
+const calmMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const lastShown = new Map(); // element -> { value, subject, frame }
+
+// Shows an amount. When it changes, the number rolls to the new value and
+// flashes green or red. subject says whose number it is, so moving to another
+// character's page does not look like a price change.
+function showMoney(element, value, subject = "") {
+  const before = lastShown.get(element);
+  if (before && before.value === value && before.subject === subject) return;
+  if (before) cancelAnimationFrame(before.frame);
+  const now = { value, subject, frame: 0 };
+  lastShown.set(element, now);
+
+  if (!before || before.subject !== subject || calmMotion) {
+    element.textContent = money(value);
+    return;
+  }
+  pop(element, value > before.value ? "var(--up)" : "var(--down)");
+  const start = performance.now();
+  const step = (time) => {
+    const progress = Math.min(1, Math.max(0, (time - start) / 500));
+    element.textContent = money(before.value + (value - before.value) * progress);
+    if (progress < 1) now.frame = requestAnimationFrame(step);
+  };
+  now.frame = requestAnimationFrame(step);
+}
+
+function pop(element, color) {
+  if (calmMotion) return;
+  element.animate([{ color, transform: "scale(1.12)" }, { color, offset: 0.6 }, {}], { duration: 900, easing: "ease-out" });
+}
+
+// ---------- Character rows (market and portfolio) ----------
+
+// Rows are created once and then only updated, so clicks and focus are never lost.
+function createRow(parent) {
+  const link = addElement(parent, "a", "row");
+  const tile = addElement(link, "span", "tile");
+  const nameBox = addElement(link, "span", "row-name");
+  const name = addElement(nameBox, "span", "");
+  const detail = addElement(nameBox, "span", "row-detail");
+  const numbers = addElement(link, "span", "row-numbers");
+  const amount = addElement(numbers, "span", "row-price");
+  const change = addElement(numbers, "span", "row-change");
+  return { link, tile, name, detail, amount, change };
+}
+
+function updateRow(row, info, detail, amount) {
+  row.link.href = "#/character/" + info.id;
+  showTile(row.tile, info);
+  row.name.textContent = info.name;
+  row.detail.textContent = detail;
+  showMoney(row.amount, amount, info.id);
+}
+
+// Shows one row per item, creating rows when the list grows and hiding extras.
+function updateRows(rows, items, create, update) {
+  while (rows.length < items.length) rows.push(create());
+  rows.forEach((row, i) => {
+    row.link.hidden = !items[i];
+    if (items[i]) update(row, items[i]);
+  });
+}
+
+// ---------- News lists (news, market and character pages) ----------
+
+function createNewsList(parent, length) {
+  const rows = Array.from({ length }, () => {
+    const link = addElement(parent, "a", "row");
+    const tile = addElement(link, "span", "tile");
+    const box = addElement(link, "span", "row-name");
+    const name = addElement(box, "span", "");
+    const tag = addElement(box, "span", "demo-tag");
+    tag.textContent = "demo";
+    const text = addElement(box, "span", "news-text");
+    const time = addElement(box, "span", "news-time");
+    const side = addElement(link, "span", "row-numbers");
+    const kind = addElement(side, "span", "news-kind");
+    const moving = addElement(side, "span", "news-moving");
+    moving.textContent = "Still moving";
+    return { link, tile, name, tag, text, time, kind, moving };
+  });
+  const empty = addElement(parent, "p", "note");
+  empty.textContent = "No news yet.";
+  return { rows, empty };
+}
+
+// Shows the newest news, for one character or for all of them.
+function updateNewsList({ rows, empty }, characterId) {
+  const characters = Market.characters(state, CONFIG);
+  const infoOf = (item) => characters.find((info) => info.id === item.characterId);
+  const news = state.news.filter((item) => infoOf(item) && (!characterId || item.characterId === characterId));
+  empty.hidden = news.length > 0;
+  rows.forEach((row, i) => {
+    const item = news[i];
+    row.link.hidden = !item;
+    if (!item) return;
+    const info = infoOf(item);
+    row.link.href = "#/character/" + info.id;
+    showTile(row.tile, info);
+    row.name.textContent = info.name;
+    row.tag.hidden = !item.isDemo;
+    row.text.textContent = item.text;
+    row.time.textContent = timeSince(item.time);
+    showSigned(row.kind, item.kind === "buff" ? "up" : "down", item.strength + " " + item.kind);
+    row.moving.hidden = item.ticksLeft <= 0;
+  });
+}
+
+function timeSince(time) {
+  const minutes = Math.floor((Date.now() - time) / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return minutes + " min ago";
+  if (minutes < 60 * 24) return Math.floor(minutes / 60) + " h ago";
+  return Math.floor(minutes / 60 / 24) + " d ago";
+}
+
+const newsPageList = createNewsList(byId("news-list"), NEWS_SHOWN);
+const marketNews = createNewsList(byId("market-news"), 1);
+const characterNews = createNewsList(byId("character-news"), 1);
+
+// ---------- Market page ----------
+
+function updateMarketRow(row, info) {
+  const character = state.characters[info.id];
+  const owned = Market.sharesOwned(state.players[Market.USER_ID], info.id);
+  const details = [character.paused && "Paused", owned > 0 && "You own " + owned];
+  updateRow(row, info, details.filter(Boolean).join(", "), character.price);
+  showChange(row.change, Market.change(character));
+}
+
+function createMovers(parent) {
+  const rows = [];
+  for (let i = 0; i < MOVERS_SHOWN; i++) rows.push(createRow(parent));
+  const empty = addElement(parent, "p", "note");
+  empty.textContent = "None right now.";
+  return { rows, empty };
+}
+
+function updateMovers(movers, characters) {
+  movers.rows.forEach((row, i) => {
+    row.link.hidden = !characters[i];
+    if (characters[i]) updateMarketRow(row, characters[i]);
+  });
+  movers.empty.hidden = characters.length > 0;
+}
+
+const listRows = [];
+const gainers = createMovers(byId("gainers"));
+const losers = createMovers(byId("losers"));
+
+function renderMarketPage() {
+  updateNewsList(marketNews);
+  const changeOf = (info) => Market.change(state.characters[info.id]);
+  const characters = Market.characters(state, CONFIG);
+  const sorted = [...characters].sort((a, b) => changeOf(b) - changeOf(a));
+  updateMovers(gainers, sorted.filter((info) => changeOf(info) > 0));
+  updateMovers(losers, sorted.filter((info) => changeOf(info) < 0).reverse());
+  updateRows(listRows, characters, () => createRow(byId("character-list")), updateMarketRow);
+}
+
+// ---------- Portfolio page ----------
+
+const holdingRows = [];
+
+function renderPortfolioPage() {
+  const { holdings } = state.players[Market.USER_ID];
+  const worth = Market.netWorth(state, CONFIG, Market.USER_ID);
+  showMoney(byId("portfolio-total"), worth);
+  showProfit(byId("portfolio-profit"), worth - CONFIG.startingCash, CONFIG.startingCash);
+  const owned = Market.characters(state, CONFIG).filter((info) => holdings[info.id]);
+  byId("portfolio-empty").hidden = owned.length > 0;
+
+  updateRows(holdingRows, owned, () => createRow(byId("holding-list")), (row, info) => {
+    const holding = holdings[info.id];
+    const value = Market.saleValue(state, CONFIG, Market.USER_ID, info.id);
+    const detail = holding.shares + (holding.shares === 1 ? " share" : " shares") + ", paid " + money(holding.invested);
+    updateRow(row, info, detail, value);
+    showProfit(row.change, value - holding.invested, holding.invested);
+  });
+}
+
+// ---------- Ranking page ----------
+
+// One extra row at the end shows the user when they are outside the top players.
+const rankRows = Array.from({ length: RANKING_SHOWN + 1 }, () => {
+  const box = addElement(byId("ranking-list"), "li", "rank-row");
+  const number = addElement(box, "span", "rank-number");
+  const nameBox = addElement(box, "span", "row-name");
+  const name = addElement(nameBox, "span", "");
+  const tag = addElement(nameBox, "span", "demo-tag");
+  tag.textContent = "demo";
+  const numbers = addElement(box, "span", "row-numbers");
+  const amount = addElement(numbers, "span", "row-price");
+  const change = addElement(numbers, "span", "row-change");
+  return { box, number, name, tag, amount, change };
+});
+let lastRank = null;
+
+function updateRankRow(row, player, position) {
+  row.box.classList.toggle("podium", position < 3);
+  row.box.classList.toggle("you", player.id === Market.USER_ID);
+  row.box.classList.toggle("below-gap", position > RANKING_SHOWN);
+  row.number.textContent = position + 1;
+  row.name.textContent = player.name;
+  row.tag.hidden = !player.isDemo;
+  showMoney(row.amount, player.netWorth, player.id);
+  showProfit(row.change, player.netWorth - CONFIG.startingCash, CONFIG.startingCash);
+}
+
+function rankGoal(ranking, position) {
+  const { netWorth } = ranking[position];
+  if (position > 0) {
+    const rival = ranking[position - 1];
+    return money(rival.netWorth - netWorth + 0.01) + " more to pass " + rival.name + ".";
+  }
+  return ranking.length > 1 ? "You are the richest, " + money(netWorth - ranking[1].netWorth) + " ahead." : "";
+}
+
+function renderRankingPage() {
+  const ranking = Market.ranking(state, CONFIG);
+  const position = ranking.findIndex((player) => player.id === Market.USER_ID);
+  const yourRank = byId("your-rank");
+  yourRank.textContent = "#" + (position + 1) + " of " + ranking.length;
+  if (lastRank !== null && lastRank !== position) pop(yourRank, position < lastRank ? "var(--up)" : "var(--down)");
+  lastRank = position;
+  setText("rank-goal", rankGoal(ranking, position));
+
+  rankRows.forEach((row, i) => {
+    const shown = i < RANKING_SHOWN ? i : position;
+    const isExtra = i === RANKING_SHOWN;
+    row.box.hidden = !ranking[shown] || (isExtra && position < RANKING_SHOWN);
+    if (!row.box.hidden) updateRankRow(row, ranking[shown], shown);
+  });
+}
+
+// ---------- Character page ----------
+
+// The character in the address (#/character/vessel), or undefined on other pages.
+function currentCharacter() {
+  const id = location.hash.replace("#/character/", "");
+  return Market.characters(state, CONFIG).find((info) => info.id === id);
+}
+
+function readOrder() {
+  return {
+    side: document.querySelector("input[name=side]:checked").value,
+    shares: Number(byId("shares").value),
+  };
+}
+
+function renderCharacterPage(info) {
+  const character = state.characters[info.id];
+  showTile(byId("character-tile"), info);
+  setText("character-name", info.name);
+  showMoney(byId("character-price"), character.price, info.id);
+  showChange(byId("character-change"), Market.change(character));
+  renderChart(info, character);
+  updateNewsList(characterNews, info.id);
+  renderOrder(info);
+
+  const holding = state.players[Market.USER_ID].holdings[info.id];
+  setText("position-shares", holding ? holding.shares : 0);
+  setText("position-average", holding ? money(holding.invested / holding.shares) : "–");
+  const value = Market.saleValue(state, CONFIG, Market.USER_ID, info.id);
+  setText("position-value", holding ? money(value) : "–");
+  if (holding) showProfit(byId("position-profit"), value - holding.invested, holding.invested);
+  else showSigned(byId("position-profit"), "flat", "–");
+}
+
+const chart = PriceChart.create(byId("chart"), byId("chart-readout"));
+
+const chartStyles = [...document.querySelectorAll("input[name=chart-style]")];
+
+function renderChart(info, { price, history }) {
+  // A trade changes the price before the next market step, so show it right away.
+  const isNew = price !== history[history.length - 1];
+  const holding = state.players[Market.USER_ID].holdings[info.id];
+  const style = chartStyles.find((input) => input.checked).value;
+  PriceChart.draw(chart, {
+    style,
+    prices: isNew ? [...history, price] : history,
+    lastStep: isNew ? state.step + 1 : state.step,
+    direction: directionOf(price / history[0] - 1),
+    secondsPerPoint: CONFIG.tickSeconds,
+    formatPrice: money,
+    paid: holding ? holding.invested / holding.shares : null,
+    news: state.news.filter((item) => item.characterId === info.id),
+  });
+  byId("chart-legend").hidden = style !== "detailed";
+  byId("legend-paid").hidden = !holding;
+}
+
+for (const input of chartStyles) {
+  input.checked = input.value === (MarketStorage.loadSetting("chart-style") || "line");
+  input.addEventListener("change", () => {
+    MarketStorage.saveSetting("chart-style", input.value);
+    render();
+  });
+}
+if (!chartStyles.some((input) => input.checked)) chartStyles[0].checked = true;
+
+function renderOrder(info) {
+  const { side, shares } = readOrder();
+  const quote = Market.quote(state, CONFIG, Market.USER_ID, info.id, side, shares);
+  setText("order-total-label", side === "buy" ? "You pay" : "You get");
+  setText("order-subtotal", quote.ok ? money(quote.subtotal) : "–");
+  setText("order-fee", quote.ok ? money(quote.fee) : "–");
+  setText("order-total", quote.ok ? money(quote.total) : "–");
+  setText("order-price-after", quote.ok ? money(quote.priceAfter) : "–");
+  setText("order-problem", quote.ok ? "" : quote.reason);
+  setText("order-button", side === "buy" ? "Buy shares" : "Sell shares");
+  byId("order-button").disabled = !quote.ok;
+}
+
+function showResult(side, shares, result) {
+  const element = byId("order-result");
+  let text = result.reason;
+  let direction = "flat";
+  if (result.ok && side === "buy") {
+    text = "Bought " + shares + " for " + money(result.total) + ".";
+  } else if (result.ok) {
+    direction = result.profit > 0 ? "up" : result.profit < 0 ? "down" : "flat";
+    const ending = { up: "profit!", down: "loss.", flat: "difference." }[direction];
+    text = "Sold for " + money(result.total) + ". " + money(Math.abs(result.profit)) + " " + ending;
+  }
+  element.textContent = text;
+  element.className = direction;
+  if (result.ok) pop(element, { up: "var(--up)", down: "var(--down)", flat: "var(--text)" }[direction]);
+}
+
+byId("trade-form").addEventListener("input", () => {
+  setText("order-result", "");
+  render();
+});
+
+byId("max-button").addEventListener("click", () => {
+  const max = Market.maxShares(state, CONFIG, Market.USER_ID, currentCharacter().id, readOrder().side);
+  byId("shares").value = Math.max(1, max);
+  setText("order-result", "");
+  render();
+});
+
+byId("trade-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const info = currentCharacter();
+  const { side, shares } = readOrder();
+  const result = updateMarket(() => Market.trade(state, CONFIG, Market.USER_ID, info.id, side, shares));
+  showResult(side, shares, result);
+});
+
+// ---------- Whole page ----------
+
+function currentPage() {
+  if (currentCharacter()) return "character";
+  if (location.hash === "#/portfolio") return "portfolio";
+  if (location.hash === "#/ranking") return "ranking";
+  if (location.hash === "#/news") return "news";
+  if (location.hash === "#/admin") return "admin";
+  return "market";
+}
+
+function render() {
+  showMoney(byId("wallet-cash"), state.players[Market.USER_ID].cash);
+  showMoney(byId("wallet-total"), Market.netWorth(state, CONFIG, Market.USER_ID));
+
+  byId("market-paused").hidden = !state.paused;
+
+  const info = currentCharacter();
+  const page = currentPage();
+  for (const name of ["market", "portfolio", "ranking", "news", "admin", "character"]) byId(name + "-page").hidden = name !== page;
+  for (const link of document.querySelectorAll("nav a")) {
+    if (link.dataset.page === page) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  document.title = { market: "", portfolio: "Portfolio | ", ranking: "Ranking | ", news: "News | ", admin: "Admin | ", character: info && info.name + " | " }[page] + "JJS Stocks";
+
+  if (page === "character") renderCharacterPage(info);
+  else if (page === "portfolio") renderPortfolioPage();
+  else if (page === "ranking") renderRankingPage();
+  else if (page === "news") updateNewsList(newsPageList);
+  else if (page === "admin") AdminPage.render();
+  else renderMarketPage();
+}
+
+window.addEventListener("hashchange", () => {
+  byId("trade-form").reset();
+  setText("order-result", "");
+  render();
+  window.scrollTo(0, 0);
+});
+
+// Another tab saved the market: show the new values here too.
+window.addEventListener("storage", () => {
+  state = MarketStorage.load() || state;
+  render();
+});
+
+// Shown until it is closed once; the browser remembers that.
+byId("welcome").hidden = MarketStorage.loadSetting("welcome") === "closed";
+setText("welcome-cash", "$" + CONFIG.startingCash.toLocaleString("en-US"));
+byId("welcome-close").addEventListener("click", () => {
+  byId("welcome").hidden = true;
+  MarketStorage.saveSetting("welcome", "closed");
+});
+
+// The first click asks and the second one resets. After a few seconds without
+// the second click, the button goes back to normal.
+let resetTimer = null;
+
+function askReset(asking) {
+  clearTimeout(resetTimer);
+  resetTimer = asking ? setTimeout(() => askReset(false), 4000) : null;
+  setText("reset-button", asking ? "Click again to lose everything" : "Reset demo");
+  byId("reset-button").classList.toggle("asking", asking);
+}
+
+byId("reset-button").addEventListener("click", () => {
+  if (resetTimer === null) {
+    askReset(true);
+    return;
+  }
+  askReset(false);
+  state = Market.createState(CONFIG);
+  save();
+  render();
+});
+
+setInterval(() => {
+  if (!document.hidden) updateMarket(() => Market.tick(state, CONFIG));
+}, CONFIG.tickSeconds * 1000);
+
+setText("starting-cash", money(CONFIG.startingCash));
+setText("fee-rate", Number((CONFIG.feeRate * 100).toFixed(2)) + "%");
+const windowMinutes = (CONFIG.historyLength * CONFIG.tickSeconds) / 60;
+setText("change-window", Number(windowMinutes.toFixed(1)) + " min");
+AdminPage.start();
+Theme.start(byId("theme-button"));
+save();
+render();
+
+</script>
+</body>
+</html>
