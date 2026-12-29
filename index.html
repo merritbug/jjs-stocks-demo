@@ -6,6 +6,17 @@
   <title>JJS Stocks</title>
   <link rel="icon" href="data:,">
   <style>
+/* Telling the browser these are colors lets them fade when the theme changes. */
+@property --background { syntax: "<color>"; inherits: true; initial-value: #000000; }
+@property --surface { syntax: "<color>"; inherits: true; initial-value: #171717; }
+@property --line { syntax: "<color>"; inherits: true; initial-value: #3a3a3a; }
+@property --text { syntax: "<color>"; inherits: true; initial-value: #f2f2f2; }
+@property --muted { syntax: "<color>"; inherits: true; initial-value: #a6a6a6; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #f2f2f2; }
+@property --up { syntax: "<color>"; inherits: true; initial-value: #4fd67f; }
+@property --demo-link { syntax: "<color>"; inherits: true; initial-value: #ff5c52; }
+@property --down { syntax: "<color>"; inherits: true; initial-value: #ff7d74; }
+
 /* Plain test look in two themes. The real design comes later: start with these colors. */
 :root {
   color-scheme: dark;
@@ -17,17 +28,28 @@
   --accent: #f2f2f2;
   --up: #4fd67f;
   --down: #ff7d74;
+  --demo-link: #ff5c52;
+  transition: 0.35s ease;
+  transition-property: --background, --surface, --line, --text, --muted, --accent, --up, --down, --demo-link;
 }
-:root[data-site-theme=light] {
+:root[data-theme=light] {
   color-scheme: light;
-  --background: #ffffff;
-  --surface: #f4f4f4;
-  --line: #cfcfcf;
+  --background: #f3f3f1;
+  --surface: #e7e7e3;
+  --line: #c6c6c1;
   --text: #1a1a1a;
-  --muted: #5c5c5c;
+  --muted: #565656;
   --accent: #1a1a1a;
-  --up: #08752f;
-  --down: #c01f1f;
+  --up: #076b2a;
+  --down: #b51b1b;
+  --demo-link: #c0100c;
+}
+
+/* Finger Paint by Ralph du Carrois, free to use (license in fonts/FingerPaint-OFL.txt) */
+@font-face {
+  font-family: "Finger Paint";
+  src: url("fonts/FingerPaint-Regular.ttf") format("truetype");
+  font-display: block;
 }
 
 * { box-sizing: border-box; }
@@ -67,30 +89,62 @@ nav { display: flex; gap: 4px; margin-right: auto; }
 nav a { padding: 6px 12px; border-radius: 3px; color: var(--muted); font-weight: 600; text-decoration: none; }
 nav a:hover { color: var(--text); }
 nav a[aria-current] { background: var(--surface); color: var(--text); }
+nav a[data-page=demo] { color: var(--demo-link); }
 .wallet { display: flex; gap: 20px; text-align: right; }
 .wallet dt { font-size: 0.75rem; color: var(--muted); }
 .wallet dd { font-weight: 600; line-height: 1.2; }
 
 .theme-button {
-  width: 40px; height: 40px; padding: 0; flex: none;
-  background: none; border: 2px solid var(--text); border-radius: 3px; font-size: 0.875rem; font-weight: 800;
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; flex: none;
+  background: none; border: 1px solid var(--line); border-radius: 3px;
 }
-.theme-button:hover { background: var(--text); color: var(--background); }
+.theme-button:hover { border-color: var(--text); }
+.theme-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme=dark] .icon-moon, :root[data-theme=light] .icon-sun { display: none; }
 
 .warning { margin-bottom: 16px; color: var(--down); }
 .paused-banner { margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--text); font-weight: 600; }
 
-/* Market page */
-.welcome {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  margin-bottom: 20px; padding: 14px 16px; background: var(--surface); border-left: 3px solid var(--accent);
+/* How to play: the frame darkens everything around it, and clicks go through */
+.tutorial-spot {
+  position: fixed; z-index: 2; pointer-events: none;
+  border: 3px solid var(--text); border-radius: 6px; box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55);
 }
-.welcome p { max-width: 70ch; }
+.tutorial {
+  position: fixed; z-index: 3; width: min(340px, calc(100vw - 24px)); padding: 16px;
+  background: var(--background); border: 2px solid var(--text); border-radius: 6px;
+}
+.tutorial h2 { margin: 0 0 4px; font-size: 1.125rem; }
+.tutorial-count { font-size: 0.8rem; color: var(--muted); }
+.tutorial-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+#tutorial-next { background: var(--accent); border-color: var(--accent); color: var(--background); font-weight: 700; }
+
+/* Market page */
 .movers {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px;
   margin: 20px 0 32px;
 }
+/* The small ranking next to them. The whole block is one link. */
+.mini-ranking { display: block; text-decoration: none; }
+.mini-ranking:hover { background: var(--surface); }
+.mini-ranking-line { display: none; }
+.mini-rank-row {
+  display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 48px; padding: 4px; border-bottom: 1px solid var(--line);
+}
+.mini-rank-row.you { background: var(--surface); box-shadow: inset 3px 0 var(--accent); padding-left: 8px; }
+.mini-rank-row .rank-number { font-size: 1rem; }
 .character-list { border-top: 1px solid var(--line); }
+.list-tools { display: flex; gap: 8px; margin-bottom: 12px; }
+.list-tools input, .list-tools select {
+  min-width: 0; padding: 10px 12px; background: var(--background); border: 1px solid var(--line); border-radius: 3px;
+}
+.list-tools input { flex: 1; max-width: 320px; }
+/* A row with a star next to it. The star is not inside the link. */
+.star-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); }
+.star-row .row { flex: 1; min-width: 0; border-bottom: 0; }
+.star { flex: none; width: 44px; padding: 0; background: none; border: 0; font-size: 1.375rem; line-height: 1; color: var(--muted); }
+.star:hover, .star[aria-pressed=true] { color: var(--text); }
 .row {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
   min-height: 60px; padding: 8px 4px;
@@ -106,9 +160,13 @@ nav a[aria-current] { background: var(--surface); color: var(--text); }
 .row-change { font-size: 0.875rem; }
 .tile {
   display: grid; place-items: center;
-  width: 40px; height: 40px; border-radius: 3px;
+  width: 48px; height: 48px; border-radius: 3px;
   border: 3px solid var(--character-color); font-weight: 800; font-size: 0.875rem;
 }
+/* A middle gray behind the icons: some are very dark and others are nearly white,
+   so this shows all of them in both themes without changing the drawings. */
+.tile:has(img) { background: #7a7a7a; }
+.tile img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
 .note { margin-top: 12px; font-size: 0.875rem; color: var(--muted); }
 
 /* Portfolio page */
@@ -116,6 +174,8 @@ nav a[aria-current] { background: var(--surface); color: var(--text); }
 .worth-total { width: fit-content; font-size: clamp(2.5rem, 11vw, 4rem); font-weight: 800; line-height: 1.1; transform-origin: left; }
 .worth-profit { font-size: 1.25rem; font-weight: 700; }
 .worth .note { margin-top: 4px; }
+
+.next-list { margin-top: 32px; }
 
 /* Ranking page */
 .rank-goal { margin-top: 4px; font-size: 1.125rem; }
@@ -142,6 +202,14 @@ nav a[aria-current] { background: var(--surface); color: var(--text); }
 .news-kind { font-weight: 700; }
 .news-moving { font-size: 0.8rem; color: var(--accent); }
 .character-news { margin-bottom: 24px; }
+
+/* Demo page */
+.demo-page { max-width: 65ch; }
+.demo-page h1 { margin-bottom: 8px; font-size: 1.125rem; }
+.demo-page h2 { margin-top: 28px; }
+.demo-page ul { margin: 0; padding-left: 20px; }
+.demo-page li + li { margin-top: 6px; }
+.demo-credits { margin-top: 28px; color: var(--muted); }
 
 /* Admin page */
 .admin-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -197,6 +265,16 @@ nav a[aria-current] { background: var(--surface); color: var(--text); }
 .chart-news { stroke: currentColor; stroke-dasharray: 2 3; }
 .chart .chart-news-mark { fill: currentColor; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.8rem; color: var(--muted); }
+/* The user's own trades */
+.trade-mark { stroke: var(--text); stroke-width: 2; fill: var(--background); }
+.trade-mark.buy { fill: var(--text); }
+.chart .trade-letter { fill: var(--text); font-size: 11px; font-weight: 800; }
+.chart .trade-letter.buy { fill: var(--background); }
+.key-trade {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px;
+  border: 2px solid var(--text); border-radius: 50%; color: var(--text); font-size: 0.65rem; line-height: 1;
+}
+.key-trade.buy { background: var(--text); color: var(--background); }
 .chart-legend i { display: inline-block; width: 20px; margin-right: 6px; vertical-align: middle; border-top: 2px solid var(--text); }
 .chart-legend .key-paid { border-top-style: dashed; }
 /* One soft beat each time the market moves */
@@ -205,7 +283,10 @@ nav a[aria-current] { background: var(--surface); color: var(--text); }
   from { opacity: 0.6; transform: scale(1); }
   to { opacity: 0; transform: scale(3.5); }
 }
-@media (prefers-reduced-motion: reduce) { .chart-pulse { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .chart-pulse { animation: none; }
+  :root { transition: none; }
+}
 
 .character-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .panel { padding: 16px; background: var(--surface); border-radius: 3px; }
@@ -233,6 +314,8 @@ nav a[aria-current] { background: var(--surface); color: var(--text); }
 .rows dt { color: var(--muted); }
 .rows .total { font-weight: 700; }
 .rows .total dt { color: var(--text); }
+.order-move { margin-top: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 3px; }
+.order-move.big-move { border: 2px solid var(--text); padding: 7px 11px; font-weight: 600; }
 .problem { min-height: 1.45em; margin: 8px 0; color: var(--down); }
 .order-button {
   width: 100%; padding: 12px; border: 0; border-radius: 3px;
@@ -246,7 +329,26 @@ footer {
   margin-top: 40px; padding-bottom: 32px; font-size: 0.875rem; color: var(--muted);
 }
 
+.footer-text { flex: 1 1 420px; }
+
 footer button.asking { border-color: var(--down); color: var(--down); font-weight: 600; }
+
+/* "Demo" written from top to bottom in the empty space on both sides */
+.side-demo { display: none; }
+@media (min-width: 1180px) {
+  .side-demo {
+    display: flex; align-items: center; justify-content: flex-start;
+    position: fixed; z-index: -1; top: 61px; bottom: 0; /* 61px: height of the top bar */
+    width: calc((100% - 1000px) / 2); /* what is left beside the 1000px of content */
+    padding-top: 16px; overflow: hidden; pointer-events: none; user-select: none;
+    writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap;
+    font: min(4.4vw, 80px)/1 "Finger Paint", sans-serif; letter-spacing: -0.2em; word-spacing: -0.4em;
+    opacity: 0.13;
+  }
+  .side-demo-left { left: 0; }
+  .side-demo-right { right: 0; }
+  .side-demo::before { content: "Demo Demo Demo Demo Demo Demo Demo Demo Demo Demo Demo Demo Demo Demo Demo Demo"; }
+}
 
 /* Wider screens */
 @media (min-width: 720px) {
@@ -255,16 +357,37 @@ footer button.asking { border-color: var(--down); color: var(--down); font-weigh
   .character-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
 
+/* Tablets and phones: the menu goes to its own line */
+@media (max-width: 900px) {
+  /* A grid, so the theme button never drops to the line below */
+  .topbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; }
+  .wallet { gap: 12px; justify-content: flex-end; }
+  nav { order: 1; grid-column: 1 / -1; gap: 0; margin-left: -8px; }
+  nav a { padding: 6px 8px; }
+
+  /* No room for three columns: the ranking becomes one line above the other two */
+  .movers { grid-template-columns: 1fr 1fr; }
+  .movers > :last-child { grid-column: 1 / -1; order: -1; }
+  .mini-ranking-title, .mini-ranking-list { display: none; }
+  .mini-ranking-line { display: block; padding: 12px; font-weight: 700; background: var(--surface); border-radius: 3px; }
+  .mini-ranking-line::after { content: "→"; float: right; color: var(--muted); }
+}
+
 /* Phones: stack the movers when two columns get too tight */
 @media (max-width: 560px) {
-  .welcome { flex-direction: column; align-items: flex-start; }
-  .topbar { flex-wrap: wrap; gap: 6px 12px; }
-  .wallet { gap: 12px; margin-left: auto; }
-  nav { order: 1; gap: 0; width: 100%; margin-left: -8px; }
-  nav a { padding: 6px 8px; }
   .movers { grid-template-columns: 1fr; }
 }
 
+/* Small phones: smaller numbers in the top bar, so big amounts fit */
+@media (max-width: 400px) {
+  .topbar { column-gap: 8px; }
+  .brand { font-size: 0.875rem; }
+  nav { justify-content: space-between; margin: 0 -6px; }
+  nav a { padding: 6px; font-size: 0.875rem; }
+  .wallet { gap: 8px; }
+  .wallet dd { font-size: 0.8125rem; }
+}
+@media (max-width: 340px) { nav a { padding: 6px 4px; font-size: 0.8125rem; } }
 </style>
   <script>
 // Saves the market in this browser. To use a database later, replace this file.
@@ -308,28 +431,25 @@ const MarketStorage = {
     }
   },
 };
-
 </script>
   <script>
 // Dark and light theme. Loaded in the <head>, so the right colors are there
 // before the page appears. The colors themselves are in style.css.
 const Theme = {
-  // Button text: the initials of a character for each theme.
-  BUTTONS: { dark: "TS", light: "HO" }, // Ten Shadows and Honored One
-
   current: MarketStorage.loadSetting("theme") === "light" ? "light" : "dark",
 
   apply() {
-    document.documentElement.dataset.siteTheme = Theme.current;
+    document.documentElement.dataset.theme = Theme.current;
   },
 
   // Called once the button exists.
   start(button) {
+    // The icon shows where the click goes: a sun in the dark, a moon in the
+    // light. Both are in index.html and style.css shows the right one.
     const showButton = () => {
-      const next = Theme.current === "dark" ? "light" : "dark";
-      button.textContent = Theme.BUTTONS[Theme.current];
-      button.title = "Switch to " + next + " theme";
-      button.setAttribute("aria-label", Theme.BUTTONS[Theme.current] + ", switch to " + next + " theme");
+      const text = "Switch to " + (Theme.current === "dark" ? "light" : "dark") + " theme";
+      button.title = text;
+      button.setAttribute("aria-label", text);
     };
     button.addEventListener("click", () => {
       Theme.current = Theme.current === "dark" ? "light" : "dark";
@@ -342,7 +462,6 @@ const Theme = {
 };
 
 Theme.apply();
-
 </script>
 </head>
 <body>
@@ -353,13 +472,21 @@ Theme.apply();
       <a href="#/portfolio" data-page="portfolio">Portfolio</a>
       <a href="#/ranking" data-page="ranking">Ranking</a>
       <a href="#/news" data-page="news">News</a>
+      <a href="#/demo" data-page="demo">Demo</a>
     </nav>
     <dl class="wallet">
       <div><dt>Cash</dt><dd id="wallet-cash"></dd></div>
       <div><dt>Total</dt><dd id="wallet-total"></dd></div>
     </dl>
-    <button id="theme-button" class="theme-button" type="button"></button>
+    <button id="theme-button" class="theme-button" type="button">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    </button>
   </header>
+
+  <!-- "Demo" down both sides of wide screens, only decoration (style.css writes the word) -->
+  <div class="side-demo side-demo-left" aria-hidden="true"></div>
+  <div class="side-demo side-demo-right" aria-hidden="true"></div>
 
   <main>
     <p id="save-warning" class="warning" hidden>This browser is not saving your progress.</p>
@@ -368,10 +495,6 @@ Theme.apply();
 
     <!-- Market page -->
     <section id="market-page">
-      <div id="welcome" class="welcome" hidden>
-        <p><strong>Welcome!</strong> You start with <span id="welcome-cash"></span> in fake money. Buy characters: buffs push their price up and nerfs push it down. The goal is to climb the ranking.</p>
-        <button id="welcome-close" class="small-button" type="button">Close</button>
-      </div>
       <h1>Market</h1>
       <div class="latest-news">
         <h2>Latest news</h2>
@@ -386,9 +509,26 @@ Theme.apply();
           <h2>Top losers</h2>
           <div id="losers"></div>
         </div>
+        <div>
+          <h2 class="mini-ranking-title">Ranking</h2>
+          <a class="mini-ranking" href="#/ranking">
+            <span id="mini-ranking-list" class="mini-ranking-list"></span>
+            <span id="mini-ranking-line" class="mini-ranking-line"></span>
+          </a>
+        </div>
       </div>
       <h2>All characters</h2>
+      <div class="list-tools">
+        <input id="character-search" type="search" placeholder="Search by name" aria-label="Search characters by name" autocomplete="off">
+        <select id="character-sort" aria-label="Sort characters">
+          <option value="default">Sort: default</option>
+          <option value="price">Highest price</option>
+          <option value="gain">Biggest gain</option>
+          <option value="loss">Biggest loss</option>
+        </select>
+      </div>
       <div id="character-list" class="character-list"></div>
+      <p id="search-empty" class="note" hidden>No character found.</p>
       <p class="note">Percentages show the last <span id="change-window"></span> of market time. The market stops while this page is closed or hidden.</p>
     </section>
 
@@ -404,6 +544,10 @@ Theme.apply();
       <p id="portfolio-empty">You don't own any shares yet. <a href="#/">Pick a character</a> to start.</p>
       <div id="holding-list" class="character-list"></div>
       <p class="note">Totals show what you would get by selling everything now, fees included.</p>
+      <h2 class="next-list">Trade history</h2>
+      <p id="history-empty">Your buys and sells will show up here.</p>
+      <div id="history-list" class="news-list"></div>
+      <p class="note">Your last <span id="history-length"></span> trades. Prices are per share, with the fee included.</p>
     </section>
 
     <!-- Ranking page -->
@@ -424,6 +568,27 @@ Theme.apply();
       <p class="page-intro">Buffs push a price up, nerfs push it down. Most of the change happens right away and the rest comes slowly. Every trade has a fee, so buying every buff is not a sure win.</p>
       <div id="news-list" class="news-list"></div>
       <p class="note">News marked "demo" is made up for this prototype. It is not a real patch.</p>
+    </section>
+
+    <!-- Demo page -->
+    <section id="demo-page" class="demo-page" hidden>
+      <h1>About this demo</h1>
+      <p>This is an early demo. The money is fake, the other players are bots, and everything is saved only in your browser.</p>
+
+      <h2>A note for the Dogslamloop wiki devs</h2>
+      <p>I'd love for this to be part of the wiki. If that happens, I'll run the whole stocks section myself, so it doesn't become extra work for you. When a character gets buffed or nerfed, I'm the one who pauses the market, posts the news and opens it again. I also take care of prices, new characters and bugs. I'd only need your help with code reviews, logins and the database.</p>
+
+      <h2>What's coming next</h2>
+      <ul>
+        <li>Market hours: the market will open and close, with a countdown and orders you can set while it's closed.</li>
+        <li>Discord: I want to connect the site to the character-stocks channel in the Companigang server.</li>
+        <li>Real accounts and a real ranking, instead of bots.</li>
+      </ul>
+
+      <h2>About the design</h2>
+      <p>The current look is a placeholder. I want it to match the wiki, but I don't have permission for that yet, so I'm waiting before I work on it.</p>
+
+      <p class="demo-credits">Made by Merrit. Character icons by Nuking, used with permission.</p>
     </section>
 
     <!-- Admin page -->
@@ -506,11 +671,14 @@ Theme.apply();
           </div>
         </div>
         <svg id="chart" role="img" aria-label="Price chart"></svg>
-        <p id="chart-legend" class="chart-legend" hidden>
-          <span><i class="key-average"></i>Average</span>
-          <span id="legend-paid"><i class="key-paid"></i>You paid per share</span>
-          <span><b class="up">▲</b> Buff</span>
-          <span><b class="down">▼</b> Nerf</span>
+        <p class="chart-legend">
+          <span id="legend-trades" class="chart-legend"><span><b class="key-trade buy">B</b>You bought</span> <span><b class="key-trade sell">S</b>You sold</span></span>
+          <span id="legend-details" class="chart-legend">
+            <span><i class="key-average"></i>Average</span>
+            <span id="legend-paid"><i class="key-paid"></i>You paid per share</span>
+            <span><b class="up">▲</b> Buff</span>
+            <span><b class="down">▼</b> Nerf</span>
+          </span>
         </p>
       </div>
 
@@ -533,6 +701,7 @@ Theme.apply();
             <div class="total"><dt id="order-total-label"></dt><dd id="order-total"></dd></div>
             <div><dt>Price after</dt><dd id="order-price-after"></dd></div>
           </dl>
+          <p id="order-move" class="order-move">Your order moves the price <strong id="order-move-percent"></strong>. <span id="order-move-hint"></span></p>
           <p id="order-problem" class="problem"></p>
           <button id="order-button" class="order-button" type="submit"></button>
           <p id="order-result" role="status"></p>
@@ -543,19 +712,37 @@ Theme.apply();
           <dl class="rows">
             <div><dt>Shares</dt><dd id="position-shares"></dd></div>
             <div><dt>Average cost</dt><dd id="position-average"></dd></div>
+            <div><dt>Break-even price</dt><dd id="position-break-even"></dd></div>
             <div><dt>If you sell now</dt><dd id="position-value"></dd></div>
             <div class="total"><dt>Profit</dt><dd id="position-profit"></dd></div>
           </dl>
+          <p class="note">At the break-even price, selling everything gives back what you paid. It counts the fee and the drop caused by your own sale.</p>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <p>Fake money only. Unofficial fan prototype. Other traders are simulated demo players.</p>
+    <div class="footer-text">
+      <p>Fake money only. Unofficial fan prototype. Other traders are simulated demo players.</p>
+      <p>Character icons by <a href="https://x.com/tonyuntony" target="_blank" rel="noopener">Nuking</a>, used with permission. Discord: @nuking3d</p>
+    </div>
+    <button id="how-to-play" type="button">How to play</button>
     <a href="#/admin">Admin (demo)</a>
     <button id="reset-button" type="button">Reset demo</button>
   </footer>
+
+  <!-- How to play: a frame around part of the page and a card next to it -->
+  <div id="tutorial-spot" class="tutorial-spot" hidden></div>
+  <div id="tutorial" class="tutorial" role="dialog" aria-labelledby="tutorial-title" aria-describedby="tutorial-text" hidden>
+    <p id="tutorial-count" class="tutorial-count"></p>
+    <h2 id="tutorial-title"></h2>
+    <p id="tutorial-text"></p>
+    <div class="tutorial-buttons">
+      <button id="tutorial-skip" class="small-button" type="button">Skip</button>
+      <button id="tutorial-next" class="small-button" type="button"></button>
+    </div>
+  </div>
 
   <!-- Order matters: each file uses the ones above it. -->
   <script>
@@ -574,6 +761,8 @@ const CONFIG = {
   // --- Compra e venda ---
   feeRate: 0.01,                // taxa por operação (0.01 = 1%)
   priceImpact: 0.0015,          // quanto cada ação negociada mexe no preço (0.0015 = 0,15%)
+  bigMoveWarning: 0.05,         // destaca o aviso quando a ordem mexe no preço mais que isto (0.05 = 5%)
+  tradeHistoryLength: 50,       // quantas compras e vendas suas ficam guardadas
 
   // --- Jogadores falsos (demo) ---
   demoPlayers: 40,              // quantos existem
@@ -604,27 +793,29 @@ const CONFIG = {
 
   // --- Personagens ---
   // id: nome interno, sem espaço e sem repetir. color: cor do quadradinho.
+  // icon: caminho da imagem na pasta "icons". Vazio ("") mostra as iniciais.
+  // Os ícones são da artista Nuking, usados com permissão (veja o README.md).
+  // Imagem nova: quadrada, 128 x 128 ou mais, com permissão e nunca feita por IA.
   characters: [
-    { id: "honored-one",       name: "Honored One",       initials: "HO", color: "#8fd3ff" },
-    { id: "vessel",            name: "Vessel",            initials: "VE", color: "#ff8a80" },
-    { id: "restless-gambler",  name: "Restless Gambler",  initials: "RG", color: "#7be0a3" },
-    { id: "ten-shadows",       name: "Ten Shadows",       initials: "TS", color: "#a9b4e8" },
-    { id: "perfection",        name: "Perfection",        initials: "PE", color: "#b8d0d6" },
-    { id: "blood-manipulator", name: "Blood Manipulator", initials: "BM", color: "#f27a93" },
-    { id: "switcher",          name: "Switcher",          initials: "SW", color: "#e3a97c" },
-    { id: "defense-attorney",  name: "Defense Attorney",  initials: "DA", color: "#e6cf6b" },
-    { id: "cursed-partners",   name: "Cursed Partners",   initials: "CP", color: "#e9a6e0" },
-    { id: "puppet-master",     name: "Puppet Master",     initials: "PM", color: "#c2a58f" },
-    { id: "salaryman",         name: "Salaryman",         initials: "SM", color: "#d9d2a4" },
-    { id: "locust-guy",        name: "Locust Guy",        initials: "LG", color: "#b5d65c" },
-    { id: "star-rage",         name: "Star Rage",         initials: "SR", color: "#ffb35c" },
-    { id: "crow-charmer",      name: "Crow Charmer",      initials: "CC", color: "#b79cf0" },
-    { id: "sky-assassin",      name: "Sky Assassin",      initials: "SA", color: "#6fd6d0" },
+    { id: "honored-one",       name: "Honored One",       initials: "HO", color: "#8fd3ff", icon: "icons/HonoredOneIcon.webp" },
+    { id: "vessel",            name: "Vessel",            initials: "VE", color: "#ff8a80", icon: "icons/VesselIcon.webp" },
+    { id: "restless-gambler",  name: "Restless Gambler",  initials: "RG", color: "#7be0a3", icon: "icons/RestlessGamblerIcon.webp" },
+    { id: "ten-shadows",       name: "Ten Shadows",       initials: "TS", color: "#a9b4e8", icon: "icons/TenShadowsIcon.webp" },
+    { id: "perfection",        name: "Perfection",        initials: "PE", color: "#b8d0d6", icon: "icons/PerfectionIcon.webp" },
+    { id: "blood-manipulator", name: "Blood Manipulator", initials: "BM", color: "#f27a93", icon: "icons/BloodManipulatorIcon.webp" },
+    { id: "switcher",          name: "Switcher",          initials: "SW", color: "#e3a97c", icon: "icons/SwitcherIcon.webp" },
+    { id: "defense-attorney",  name: "Defense Attorney",  initials: "DA", color: "#e6cf6b", icon: "icons/DefenseAttorneyIcon.webp" },
+    { id: "cursed-partners",   name: "Cursed Partners",   initials: "CP", color: "#e9a6e0", icon: "icons/CursedPartnersIcon.webp" },
+    { id: "puppet-master",     name: "Puppet Master",     initials: "PM", color: "#c2a58f", icon: "icons/PuppetMasterIcon.webp" },
+    { id: "salaryman",         name: "Salaryman",         initials: "SM", color: "#d9d2a4", icon: "icons/SalarymanIcon.webp" },
+    { id: "locust-guy",        name: "Locust Guy",        initials: "LG", color: "#b5d65c", icon: "icons/LocustGuyIcon.webp" },
+    { id: "star-rage",         name: "Star Rage",         initials: "SR", color: "#ffb35c", icon: "icons/StarRageIcon.webp" },
+    { id: "crow-charmer",      name: "Crow Charmer",      initials: "CC", color: "#b79cf0", icon: "icons/CrowCharmerIcon.webp" },
+    { id: "sky-assassin",      name: "Sky Assassin",      initials: "SA", color: "#6fd6d0", icon: "icons/SkyAssassinIcon.webp" },
   ],
 };
 
 if (typeof module !== "undefined") module.exports = CONFIG; // used by the tests
-
 </script>
   <script>
 // Market rules: prices, buying and selling. Nothing here touches the page or
@@ -640,13 +831,13 @@ const Market = {
 
   createState(config, random = Math.random) {
     const state = { version: 1, characters: {}, players: {} };
-    Market.fillMissing(state, config);
     state.players[Market.USER_ID] = Market.createPlayer("You", false, config);
     for (let i = 1; i <= config.demoPlayers; i++) {
       const player = Market.createPlayer("Player " + i, true, config);
       Market.giveStartingShares(player, config, random);
       state.players["demo-" + i] = player;
     }
+    Market.fillMissing(state, config);
     return state;
   },
 
@@ -661,6 +852,9 @@ const Market = {
     if (!state.step) state.step = 0; // how many market steps have passed
     if (!state.addedCharacters) state.addedCharacters = [];
     if (!state.lastNewsId) state.lastNewsId = 0;
+    for (const player of Object.values(state.players)) {
+      if (!player.isDemo && !player.trades) player.trades = []; // newest first
+    }
     for (const item of state.news) {
       if (item.id) continue;
       item.id = ++state.lastNewsId;
@@ -706,6 +900,21 @@ const Market = {
     const player = state.players[playerId];
     const owned = Market.sharesOwned(player, characterId);
     return owned > 0 ? sellOrder(config, player, state.characters[characterId], owned).total : 0;
+  },
+
+  // The lowest price, in whole cents, at which selling every share of a
+  // character loses nothing. It is above what was paid per share, because the
+  // sale has a fee and pushes the price down. Returns null with no shares.
+  breakEvenPrice(state, config, playerId, characterId) {
+    const player = state.players[playerId];
+    const holding = player.holdings[characterId];
+    if (!holding) return null;
+    const { shares, invested } = holding;
+    // Selling at price P returns P x this number, before rounding to cents.
+    const returned = orderValue(1, shares, -config.priceImpact) * (1 - feeRateOf(config, player));
+    let price = roundCentsUp(invested / returned);
+    while (sellOrder(config, player, { price }, shares).total < invested) price = roundCents(price + 0.01);
+    return price;
   },
 
   // Cash plus the sale value of everything the player owns.
@@ -758,7 +967,7 @@ const Market = {
 
   // Does the order if it is allowed. Returns the same result as quote(), and
   // for a sale also the profit (negative for a loss).
-  trade(state, config, playerId, characterId, side, shares) {
+  trade(state, config, playerId, characterId, side, shares, time = Date.now()) {
     const order = Market.quote(state, config, playerId, characterId, side, shares);
     if (!order.ok) return order;
     const player = state.players[playerId];
@@ -766,11 +975,14 @@ const Market = {
     if (side === "buy") {
       player.cash = roundCents(player.cash - order.total);
       addShares(player, characterId, shares, order.total);
+      recordTrade(state, config, player, { characterId, side, shares, total: order.total, time });
       return order;
     }
     player.cash = roundCents(player.cash + order.total);
     const paid = removeShares(player, characterId, shares);
-    return { ...order, profit: roundCents(order.total - paid) };
+    const profit = roundCents(order.total - paid);
+    recordTrade(state, config, player, { characterId, side, shares, total: order.total, profit, time });
+    return { ...order, profit };
   },
 
   // Largest order the player can make right now (0 if none).
@@ -862,6 +1074,10 @@ const Market = {
     if (owners > 0) return refuse("Can't remove it: " + owners + (owners === 1 ? " player owns" : " players own") + " shares.");
     state.addedCharacters = state.addedCharacters.filter(({ id }) => id !== characterId);
     state.news = state.news.filter((item) => item.characterId !== characterId);
+    // Old trades stay in the history, but a new character may reuse this id.
+    for (const { trades = [] } of Object.values(state.players)) {
+      for (const trade of trades) if (trade.characterId === characterId) trade.characterId = null;
+    }
     delete state.characters[characterId];
     return { ok: true };
   },
@@ -983,6 +1199,15 @@ function removeShares(player, characterId, shares) {
   return paid;
 }
 
+// Remembers a real player's trade. The name is kept in case the character is
+// removed later. The new price enters the price history on the next market step.
+function recordTrade(state, config, player, trade) {
+  if (player.isDemo) return;
+  const { name } = Market.characters(state, config).find(({ id }) => id === trade.characterId);
+  player.trades.unshift({ ...trade, name, step: state.step + 1 });
+  player.trades.length = Math.min(player.trades.length, config.tradeHistoryLength);
+}
+
 function pickRandom(list, random) {
   return list[Math.floor(random() * list.length)];
 }
@@ -1016,7 +1241,6 @@ function demoEvent(state, config, random) {
 }
 
 if (typeof module !== "undefined") module.exports = Market; // used by the tests
-
 </script>
   <script>
 // The price chart on the character page, drawn with SVG in three styles:
@@ -1050,15 +1274,17 @@ const PriceChart = {
   //   style ("line", "candles" or "detailed"),
   //   prices (oldest first), lastStep (market step of the newest price),
   //   direction ("up", "down" or "flat"), secondsPerPoint, formatPrice,
-  //   paid (average paid per share, or null), news ([{ step, kind }])
+  //   paid (average paid per share, or null), news ([{ step, kind }]),
+  //   trades ([{ step, side }], the user's own buys and sells)
   // }
+  // Returns true if some of the user's trades are on the chart.
   draw(chart, data) {
     chart.data = data;
     const { svg, readout } = chart;
     const { style, prices, direction, secondsPerPoint, formatPrice } = data;
     const { HEIGHT, PADDING } = PriceChart;
     const width = svg.clientWidth;
-    if (width === 0) return; // the page is hidden
+    if (width === 0) return false; // the page is hidden
 
     svg.setAttribute("viewBox", `0 0 ${width} ${HEIGHT}`);
     svg.setAttribute("class", direction); // the colors come from style.css
@@ -1066,7 +1292,7 @@ const PriceChart = {
     const last = prices.length - 1;
     if (last < 1) {
       readout.textContent = "The chart starts when the market moves.";
-      return;
+      return false;
     }
 
     const low = Math.min(...prices);
@@ -1094,10 +1320,12 @@ const PriceChart = {
 
     if (style === "detailed") drawDetails(svg, data, area, showPaid);
     const pointed = style === "candles" ? drawCandles(svg, data, area) : drawLine(svg, data, area);
+    const hasTrades = drawTrades(svg, data, area);
 
     const summary = "Low " + formatPrice(low) + " · High " + formatPrice(high);
     readout.textContent = pointed || summary;
     svg.setAttribute("aria-label", "Price chart. " + summary);
+    return hasTrades;
   },
 };
 
@@ -1151,6 +1379,31 @@ function drawDetails(svg, { prices, lastStep, news, paid }, { x, y, last, right,
   if (showPaid) addSvg(svg, "line", { class: "chart-paid", x1: 0, x2: right, y1: y(paid), y2: y(paid) });
 }
 
+// The user's trades: B under the price where they bought, S above where they sold.
+function drawTrades(svg, { style, prices, lastStep, trades }, { x, y, last, right, bottom }) {
+  const RADIUS = 9;
+  const candles = style === "candles" ? makeCandles(prices, lastStep, PriceChart.STEPS_PER_CANDLE) : null;
+  const drawn = new Set();
+  for (const { step, side } of trades) {
+    const i = Math.min(last, last - (lastStep - step));
+    if (i < 0) continue; // older than the chart
+    let spot = { x: x(i), low: prices[i], high: prices[i] };
+    if (candles) {
+      const index = candleIndex(i, prices.length, lastStep, PriceChart.STEPS_PER_CANDLE);
+      spot = { x: ((index + 0.5) * right) / candles.length, low: candles[index].low, high: candles[index].high };
+    }
+    const key = side + spot.x;
+    if (drawn.has(key)) continue; // several trades at the same moment share a mark
+    drawn.add(key);
+    const middle = side === "buy" ? y(spot.low) + RADIUS + 7 : y(spot.high) - RADIUS - 7;
+    const cx = Math.min(right, Math.max(RADIUS + 1, spot.x));
+    const cy = Math.min(bottom - RADIUS, Math.max(RADIUS + 1, middle));
+    addSvg(svg, "circle", { class: "trade-mark " + side, cx, cy, r: RADIUS });
+    addSvg(svg, "text", { class: "trade-letter " + side, x: cx, y: cy + 4, "text-anchor": "middle" }, side === "buy" ? "B" : "S");
+  }
+  return drawn.size > 0;
+}
+
 // ---------- Helpers used only in this file ----------
 
 function addSvg(parent, tag, attributes, text = "") {
@@ -1188,7 +1441,7 @@ function makeCandles(prices, lastStep, size) {
   const candles = [];
   let group = null;
   prices.forEach((price, i) => {
-    const newGroup = Math.floor((lastStep - (prices.length - 1 - i)) / size);
+    const newGroup = candleGroup(i, prices.length, lastStep, size);
     if (newGroup !== group) {
       const start = i > 0 ? prices[i - 1] : price;
       candles.push({ start, end: start, low: start, high: start });
@@ -1200,6 +1453,15 @@ function makeCandles(prices, lastStep, size) {
     candle.high = Math.max(candle.high, price);
   });
   return candles;
+}
+
+function candleGroup(i, length, lastStep, size) {
+  return Math.floor((lastStep - (length - 1 - i)) / size);
+}
+
+// Which candle holds the price at position i.
+function candleIndex(i, length, lastStep, size) {
+  return candleGroup(i, length, lastStep, size) - candleGroup(0, length, lastStep, size);
 }
 
 // Average of each price and the ones just before it.
@@ -1214,8 +1476,7 @@ function timeText(seconds) {
   return seconds < 60 ? Math.round(seconds) + " s" : Math.round(seconds / 60) + " min";
 }
 
-if (typeof module !== "undefined") module.exports = { priceRange, priceTicks, makeCandles, movingAverage, timeText }; // used by the tests
-
+if (typeof module !== "undefined") module.exports = { priceRange, priceTicks, makeCandles, candleIndex, movingAverage, timeText }; // used by the tests
 </script>
   <script>
 // The admin panel: launch, edit and undo news, add and remove characters,
@@ -1386,7 +1647,135 @@ const AdminPage = {
     return row;
   },
 };
+</script>
+  <script>
+// The "How to play" tutorial: 4 short steps that point at the screen.
+// It opens by itself on the first visit and again from the link in the footer.
+const Tutorial = {
+  // hash: the page of the step. target: what it points at on that page.
+  STEPS: [
+    {
+      page: "market", hash: () => "#/", target: "#character-list .row",
+      title: "Pick a character",
+      text: () => "You have $" + CONFIG.startingCash.toLocaleString("en-US") + " in fake money. Open any character to see its price.",
+    },
+    {
+      page: "character", hash: () => "#/character/" + CONFIG.characters[0].id, target: ".amount",
+      title: "Buy shares",
+      text: () => "Choose how many to buy. A big order pushes the price up by itself, and that is not profit.",
+    },
+    {
+      page: "news", hash: () => "#/news", target: "nav a[data-page=news]",
+      title: "Follow the news",
+      text: () => "Buffs push a price up. Nerfs push it down.",
+    },
+    {
+      page: "ranking", hash: () => "#/ranking", target: "#ranking-page .worth",
+      title: "Sell and climb",
+      text: () => "Sell above your break-even price to make a profit. More money means a higher rank.",
+    },
+  ],
+  GAP: 12, // space between the card, what it points at and the edges
 
+  step: -1, // -1 while it is closed
+
+  // Called once, when the page loads.
+  start() {
+    byId("tutorial-next").addEventListener("click", Tutorial.next);
+    byId("tutorial-skip").addEventListener("click", Tutorial.close);
+    byId("how-to-play").addEventListener("click", () => Tutorial.show(0));
+    window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && Tutorial.step >= 0) Tutorial.close();
+    });
+    window.addEventListener("scroll", Tutorial.place, { passive: true });
+    window.addEventListener("resize", Tutorial.place);
+    if (MarketStorage.loadSetting("tutorial") !== "seen" && currentPage() === "market") Tutorial.show(0);
+  },
+
+  show(step) {
+    const { STEPS } = Tutorial;
+    Tutorial.step = step;
+    if (currentPage() !== STEPS[step].page) location.hash = STEPS[step].hash(); // render() runs after this
+    render();
+
+    const isLast = step === STEPS.length - 1;
+    setText("tutorial-count", step + 1 + " of " + STEPS.length);
+    setText("tutorial-title", STEPS[step].title);
+    setText("tutorial-text", STEPS[step].text());
+    setText("tutorial-next", isLast ? "Start playing" : "Next");
+    byId("tutorial-skip").hidden = isLast;
+    byId("tutorial").hidden = false;
+    Tutorial.scrollToTarget();
+    Tutorial.place();
+    byId("tutorial-next").focus({ preventScroll: true });
+  },
+
+  next() {
+    if (Tutorial.step < Tutorial.STEPS.length - 1) {
+      Tutorial.show(Tutorial.step + 1);
+      return;
+    }
+    Tutorial.close();
+    location.hash = "#/";
+  },
+
+  close() {
+    Tutorial.step = -1;
+    byId("tutorial").hidden = true;
+    byId("tutorial-spot").hidden = true;
+    MarketStorage.saveSetting("tutorial", "seen");
+  },
+
+  // The user opened another page. Doing what the step asks goes on to the next
+  // one, and anything else closes the tutorial.
+  pageChanged() {
+    if (Tutorial.step < 0 || currentPage() === Tutorial.STEPS[Tutorial.step].page) return;
+    const next = Tutorial.STEPS[Tutorial.step + 1];
+    if (next && currentPage() === next.page) Tutorial.show(Tutorial.step + 1);
+    else Tutorial.close();
+  },
+
+  // The part of the screen this step points at, or null if it is not showing.
+  target() {
+    const element = document.querySelector(Tutorial.STEPS[Tutorial.step].target);
+    return element && element.getClientRects().length > 0 ? element : null;
+  },
+
+  // Leaves the target near the top, with room for the card under it.
+  scrollToTarget() {
+    const target = Tutorial.target();
+    if (!target || target.closest(".topbar")) window.scrollTo(0, 0);
+    else window.scrollTo(0, window.scrollY + target.getBoundingClientRect().top - window.innerHeight * 0.3);
+  },
+
+  // Puts the frame around the target and the card next to it. Called again when
+  // the page scrolls or changes, because the target may have moved.
+  place() {
+    if (Tutorial.step < 0) return;
+    const { GAP } = Tutorial;
+    const card = byId("tutorial");
+    const spot = byId("tutorial-spot");
+    const target = Tutorial.target();
+    const width = document.documentElement.clientWidth;
+    const lowest = window.innerHeight - card.offsetHeight - GAP;
+    spot.hidden = !target;
+    if (!target) {
+      card.style.left = GAP + "px";
+      card.style.top = lowest + "px";
+      return;
+    }
+    const box = target.getBoundingClientRect();
+    spot.style.left = box.left - 4 + "px";
+    spot.style.top = box.top - 4 + "px";
+    spot.style.width = box.width + 8 + "px";
+    spot.style.height = box.height + 8 + "px";
+
+    const fitsBelow = box.bottom + GAP <= lowest;
+    const top = fitsBelow ? box.bottom + GAP : box.top - card.offsetHeight - GAP;
+    card.style.top = Math.max(GAP, Math.min(lowest, top)) + "px";
+    card.style.left = Math.max(GAP, Math.min(width - card.offsetWidth - GAP, box.left)) + "px";
+  },
+};
 </script>
   <script>
 // Everything on screen. It reads the market and shows it; the rules are in market.js.
@@ -1396,6 +1785,7 @@ Market.fillMissing(state, CONFIG);
 
 const MOVERS_SHOWN = 3;
 const RANKING_SHOWN = 10;
+const MARKET_RANKING_SHOWN = 3;
 const NEWS_SHOWN = 20;
 const byId = (id) => document.getElementById(id);
 const moneyFormat = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -1446,9 +1836,26 @@ function showProfit(element, profit, paid) {
   showSigned(element, direction, money(Math.abs(profit)) + " (" + percentText(profit / paid) + ")");
 }
 
+const brokenIcons = new Set(); // images that did not load
+
+// The square of a character: its icon, or its initials if there is no icon.
 function showTile(element, info) {
-  element.textContent = info.initials;
   element.style.setProperty("--character-color", info.color);
+  if (!info.icon || brokenIcons.has(info.icon)) {
+    element.textContent = info.initials;
+    return;
+  }
+  const shown = element.querySelector("img");
+  if (shown && shown.getAttribute("src") === info.icon) return;
+  const image = document.createElement("img");
+  image.alt = ""; // the name is always next to it
+  image.decoding = "sync"; // no blank square when a row changes character
+  image.addEventListener("error", () => {
+    brokenIcons.add(info.icon);
+    render();
+  });
+  image.src = info.icon;
+  element.replaceChildren(image);
 }
 
 function addElement(parent, tag, className) {
@@ -1507,19 +1914,20 @@ function createRow(parent) {
   return { link, tile, name, detail, amount, change };
 }
 
-function updateRow(row, info, detail, amount) {
+// subject: see showMoney.
+function updateRow(row, info, detail, amount, subject = info.id) {
   row.link.href = "#/character/" + info.id;
   showTile(row.tile, info);
   row.name.textContent = info.name;
   row.detail.textContent = detail;
-  showMoney(row.amount, amount, info.id);
+  showMoney(row.amount, amount, subject);
 }
 
 // Shows one row per item, creating rows when the list grows and hiding extras.
 function updateRows(rows, items, create, update) {
   while (rows.length < items.length) rows.push(create());
   rows.forEach((row, i) => {
-    row.link.hidden = !items[i];
+    (row.box || row.link).hidden = !items[i];
     if (items[i]) update(row, items[i]);
   });
 }
@@ -1607,18 +2015,98 @@ function updateMovers(movers, characters) {
   movers.empty.hidden = characters.length > 0;
 }
 
+// ---------- Market page: search, sort and favorites ----------
+
+// Favorites are saved apart from the market, so "Reset demo" keeps them.
+const loadFavorites = () => new Set((MarketStorage.loadSetting("favorites") || "").split(",").filter(Boolean));
+let favorites = loadFavorites();
+
+function toggleFavorite(id) {
+  if (!favorites.delete(id)) favorites.add(id);
+  MarketStorage.saveSetting("favorites", [...favorites].join(","));
+  render();
+  // The row moved: keep the keyboard on the same character.
+  listRows.find((row) => row.id === id).star.focus({ preventScroll: true });
+}
+
+// The characters that match the search, in the chosen order, favorites first.
+function listedCharacters(characters) {
+  const search = byId("character-search").value.trim().toLowerCase();
+  const changeOf = (info) => Market.change(state.characters[info.id]);
+  const compare = {
+    default: () => 0,
+    price: (a, b) => state.characters[b.id].price - state.characters[a.id].price,
+    gain: (a, b) => changeOf(b) - changeOf(a),
+    loss: (a, b) => changeOf(a) - changeOf(b),
+  }[byId("character-sort").value];
+  return characters
+    .filter((info) => info.name.toLowerCase().includes(search))
+    .sort((a, b) => favorites.has(b.id) - favorites.has(a.id) || compare(a, b));
+}
+
+function createStarRow() {
+  const box = addElement(byId("character-list"), "div", "star-row");
+  const row = { ...createRow(box), box, id: null };
+  row.star = addElement(box, "button", "star");
+  row.star.type = "button";
+  row.star.addEventListener("click", () => toggleFavorite(row.id));
+  return row;
+}
+
+function updateStarRow(row, info) {
+  const isFavorite = favorites.has(info.id);
+  row.id = info.id;
+  row.star.textContent = isFavorite ? "★" : "☆";
+  row.star.title = isFavorite ? "Remove from favorites" : "Add to favorites";
+  row.star.setAttribute("aria-label", "Favorite " + info.name);
+  row.star.setAttribute("aria-pressed", isFavorite);
+  updateMarketRow(row, info);
+}
+
+byId("character-search").addEventListener("input", () => render());
+byId("character-sort").addEventListener("change", () => render());
+
 const listRows = [];
 const gainers = createMovers(byId("gainers"));
 const losers = createMovers(byId("losers"));
 
+// The small ranking: the top players, then the user if they are not up there.
+const miniRankRows = Array.from({ length: MARKET_RANKING_SHOWN + 1 }, () => {
+  const box = addElement(byId("mini-ranking-list"), "span", "mini-rank-row");
+  const number = addElement(box, "span", "rank-number");
+  const name = addElement(box, "span", "row-name");
+  const amount = addElement(box, "span", "row-price");
+  return { box, number, name, amount };
+});
+
+function updateMiniRanking() {
+  const ranking = Market.ranking(state, CONFIG);
+  const yours = ranking.findIndex((player) => player.id === Market.USER_ID);
+  miniRankRows.forEach((row, i) => {
+    const position = i < MARKET_RANKING_SHOWN ? i : yours;
+    const player = ranking[position];
+    row.box.hidden = !player || (i === MARKET_RANKING_SHOWN && yours < MARKET_RANKING_SHOWN);
+    if (row.box.hidden) return;
+    row.box.classList.toggle("you", position === yours);
+    row.number.textContent = "#" + (position + 1);
+    row.name.textContent = player.name;
+    showMoney(row.amount, player.netWorth, player.id);
+  });
+  // Phones show only this line (see style.css).
+  setText("mini-ranking-line", "You're #" + (yours + 1) + " of " + ranking.length);
+}
+
 function renderMarketPage() {
   updateNewsList(marketNews);
+  updateMiniRanking();
   const changeOf = (info) => Market.change(state.characters[info.id]);
   const characters = Market.characters(state, CONFIG);
   const sorted = [...characters].sort((a, b) => changeOf(b) - changeOf(a));
   updateMovers(gainers, sorted.filter((info) => changeOf(info) > 0));
   updateMovers(losers, sorted.filter((info) => changeOf(info) < 0).reverse());
-  updateRows(listRows, characters, () => createRow(byId("character-list")), updateMarketRow);
+  const listed = listedCharacters(characters);
+  updateRows(listRows, listed, createStarRow, updateStarRow);
+  byId("search-empty").hidden = listed.length > 0;
 }
 
 // ---------- Portfolio page ----------
@@ -1639,6 +2127,28 @@ function renderPortfolioPage() {
     const detail = holding.shares + (holding.shares === 1 ? " share" : " shares") + ", paid " + money(holding.invested);
     updateRow(row, info, detail, value);
     showProfit(row.change, value - holding.invested, holding.invested);
+  });
+  renderHistory();
+}
+
+const historyRows = [];
+
+function renderHistory() {
+  const { trades } = state.players[Market.USER_ID];
+  const characters = Market.characters(state, CONFIG);
+  byId("history-empty").hidden = trades.length > 0;
+  byId("history-list").hidden = trades.length === 0;
+
+  updateRows(historyRows, trades, () => createRow(byId("history-list")), (row, trade) => {
+    // A removed character has no page or color any more, only its saved name.
+    const removed = { id: "", name: trade.name, initials: "–", color: "var(--line)" };
+    const info = characters.find(({ id }) => id === trade.characterId) || removed;
+    const isSale = trade.side === "sell";
+    const text = (isSale ? "Sold " : "Bought ") + trade.shares + " at " + money(trade.total / trade.shares) + " · " + timeSince(trade.time).replaceAll(" ", "\u00a0"); // keeps the time on one line
+    updateRow(row, info, text, trade.total, trade.time);
+    if (info === removed) row.link.removeAttribute("href");
+    if (isSale) showProfit(row.change, trade.profit, trade.total - trade.profit);
+    else showSigned(row.change, "flat", "Buy");
   });
 }
 
@@ -1724,6 +2234,7 @@ function renderCharacterPage(info) {
   const holding = state.players[Market.USER_ID].holdings[info.id];
   setText("position-shares", holding ? holding.shares : 0);
   setText("position-average", holding ? money(holding.invested / holding.shares) : "–");
+  setText("position-break-even", holding ? money(Market.breakEvenPrice(state, CONFIG, Market.USER_ID, info.id)) : "–");
   const value = Market.saleValue(state, CONFIG, Market.USER_ID, info.id);
   setText("position-value", holding ? money(value) : "–");
   if (holding) showProfit(byId("position-profit"), value - holding.invested, holding.invested);
@@ -1737,9 +2248,10 @@ const chartStyles = [...document.querySelectorAll("input[name=chart-style]")];
 function renderChart(info, { price, history }) {
   // A trade changes the price before the next market step, so show it right away.
   const isNew = price !== history[history.length - 1];
-  const holding = state.players[Market.USER_ID].holdings[info.id];
+  const { holdings, trades } = state.players[Market.USER_ID];
+  const holding = holdings[info.id];
   const style = chartStyles.find((input) => input.checked).value;
-  PriceChart.draw(chart, {
+  const hasTrades = PriceChart.draw(chart, {
     style,
     prices: isNew ? [...history, price] : history,
     lastStep: isNew ? state.step + 1 : state.step,
@@ -1748,8 +2260,10 @@ function renderChart(info, { price, history }) {
     formatPrice: money,
     paid: holding ? holding.invested / holding.shares : null,
     news: state.news.filter((item) => item.characterId === info.id),
+    trades: trades.filter((trade) => trade.characterId === info.id),
   });
-  byId("chart-legend").hidden = style !== "detailed";
+  byId("legend-trades").hidden = !hasTrades;
+  byId("legend-details").hidden = style !== "detailed";
   byId("legend-paid").hidden = !holding;
 }
 
@@ -1770,9 +2284,21 @@ function renderOrder(info) {
   setText("order-fee", quote.ok ? money(quote.fee) : "–");
   setText("order-total", quote.ok ? money(quote.total) : "–");
   setText("order-price-after", quote.ok ? money(quote.priceAfter) : "–");
+  showOrderMove(side, quote.ok ? quote.priceAfter / state.characters[info.id].price - 1 : null);
   setText("order-problem", quote.ok ? "" : quote.reason);
   setText("order-button", side === "buy" ? "Buy shares" : "Sell shares");
   byId("order-button").disabled = !quote.ok;
+}
+
+// How much the order itself moves the price, so nobody takes it for profit.
+function showOrderMove(side, move) {
+  byId("order-move").hidden = move === null;
+  if (move === null) return;
+  const isBig = Math.abs(move) > CONFIG.bigMoveWarning;
+  byId("order-move").classList.toggle("big-move", isBig);
+  setText("order-move-percent", (move < 0 ? "-" : "+") + percentText(move));
+  const hint = side === "buy" ? "This rise is not profit." : "You get less for each share.";
+  setText("order-move-hint", isBig ? hint : "");
 }
 
 function showResult(side, shares, result) {
@@ -1818,6 +2344,7 @@ function currentPage() {
   if (location.hash === "#/portfolio") return "portfolio";
   if (location.hash === "#/ranking") return "ranking";
   if (location.hash === "#/news") return "news";
+  if (location.hash === "#/demo") return "demo";
   if (location.hash === "#/admin") return "admin";
   return "market";
 }
@@ -1830,40 +2357,36 @@ function render() {
 
   const info = currentCharacter();
   const page = currentPage();
-  for (const name of ["market", "portfolio", "ranking", "news", "admin", "character"]) byId(name + "-page").hidden = name !== page;
+  for (const name of ["market", "portfolio", "ranking", "news", "demo", "admin", "character"]) byId(name + "-page").hidden = name !== page;
   for (const link of document.querySelectorAll("nav a")) {
     if (link.dataset.page === page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
-  document.title = { market: "", portfolio: "Portfolio | ", ranking: "Ranking | ", news: "News | ", admin: "Admin | ", character: info && info.name + " | " }[page] + "JJS Stocks";
+  document.title = { market: "", portfolio: "Portfolio | ", ranking: "Ranking | ", news: "News | ", demo: "Demo | ", admin: "Admin | ", character: info && info.name + " | " }[page] + "JJS Stocks";
 
   if (page === "character") renderCharacterPage(info);
   else if (page === "portfolio") renderPortfolioPage();
   else if (page === "ranking") renderRankingPage();
   else if (page === "news") updateNewsList(newsPageList);
   else if (page === "admin") AdminPage.render();
-  else renderMarketPage();
+  else if (page === "market") renderMarketPage();
+  Tutorial.place();
 }
 
 window.addEventListener("hashchange", () => {
   byId("trade-form").reset();
   setText("order-result", "");
   render();
-  window.scrollTo(0, 0);
+  Tutorial.pageChanged();
+  if (Tutorial.step < 0) window.scrollTo(0, 0);
 });
 
 // Another tab saved the market: show the new values here too.
 window.addEventListener("storage", () => {
   state = MarketStorage.load() || state;
+  Market.fillMissing(state, CONFIG);
+  favorites = loadFavorites();
   render();
-});
-
-// Shown until it is closed once; the browser remembers that.
-byId("welcome").hidden = MarketStorage.loadSetting("welcome") === "closed";
-setText("welcome-cash", "$" + CONFIG.startingCash.toLocaleString("en-US"));
-byId("welcome-close").addEventListener("click", () => {
-  byId("welcome").hidden = true;
-  MarketStorage.saveSetting("welcome", "closed");
 });
 
 // The first click asks and the second one resets. After a few seconds without
@@ -1892,6 +2415,7 @@ setInterval(() => {
   if (!document.hidden) updateMarket(() => Market.tick(state, CONFIG));
 }, CONFIG.tickSeconds * 1000);
 
+setText("history-length", CONFIG.tradeHistoryLength);
 setText("starting-cash", money(CONFIG.startingCash));
 setText("fee-rate", Number((CONFIG.feeRate * 100).toFixed(2)) + "%");
 const windowMinutes = (CONFIG.historyLength * CONFIG.tickSeconds) / 60;
@@ -1900,7 +2424,7 @@ AdminPage.start();
 Theme.start(byId("theme-button"));
 save();
 render();
-
+Tutorial.start();
 </script>
 </body>
 </html>
